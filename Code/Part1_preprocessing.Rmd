@@ -8,6 +8,7 @@ editor_options:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
 ```
 # A. Load the data and first look
 ## A1. Load the data and the codebook  
@@ -128,5 +129,53 @@ data_small$DMDEDUC2 <- factor(data_small$DMDEDUC2, levels = c(1, 2, 3, 4, 5), la
 str(data_small[, c("RIAGENDR", "ALQ111", "URXPREG", "RIDEXMON", "RIDRETH3", "DMDEDUC2")])
 ```
 Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result and exam period were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
+# D. Explore the data
+## D1. Variable types
+Remark: The statistical type of each variable was determined from its meaning in the NHANES codebook. All 73 laboratory variables are continuous measurements.
+```{r}
+var_types <- data.frame(
+  variable = c("SEQN", "RIAGENDR", "RIDAGEYR", "RIDRETH3", "DMDEDUC2", "INDFMPIR", "RIDEXMON",
+               "BMXBMI", "BMXWAIST", "LBXSATSI", "LBXFSH", "ALQ111", "ALQ121", "ALQ130", "LBXCOT", "URXPREG"),
+  description = c("Participant ID", "Sex", "Age (years)", "Race/Hispanic origin", "Education level", "Income-to-poverty ratio", "Exam period",
+                  "BMI (kg/m2)", "Waist circumference (cm)", "ALT (U/L)", "FSH (mIU/mL)", "Ever drank alcohol", "Drinking frequency, past 12 months", "Drinks per day, past 12 months", "Serum cotinine (ng/mL)", "Pregnancy test"),
+  type = c("Identifier", "Nominal (binary)", "Continuous", "Nominal", "Ordinal", "Continuous", "Nominal (binary)",
+           "Continuous", "Continuous", "Continuous", "Continuous", "Nominal (binary)", "Ordinal", "Discrete", "Continuous", "Nominal (binary)")
+)
 
+lab_types <- data.frame(
+  variable = lab_vars,
+  description = codebook$label[match(lab_vars, codebook$variable)],
+  type = "Continuous"
+)
+lab_types <- lab_types[!(lab_types$variable %in% var_types$variable), ]
+
+var_types_all <- rbind(var_types, lab_types)
+nrow(var_types_all)
+var_types_all
+
+table(sapply(data_small, class))
+```
+Remark: all 87 variables were classified by type: 78 are continuous, four nominal binary, one nominal, two ordinal, one discrete and oen identifier.
+## D2. Missing values
+```{r}
+miss_pct <- colMeans(is.na(data_small)) * 100
+sort(round(miss_pct, 1), decreasing = TRUE)
+```
+
+```{r, fig.height = 12}
+miss_df <- data.frame(variable = names(miss_pct), pct = miss_pct)
+miss_df$file <- codebook$file[match(miss_df$variable, codebook$variable)]
+
+p_miss <- ggplot(miss_df, aes(x = reorder(variable, pct), y = pct, fill = file)) +
+  geom_col() +
+  coord_flip() +
+  labs(x = "Variable", y = "Missing values (%)", fill = "NHANES file",
+       title = "Percentage of missing values per variable") +
+  theme_minimal() +
+  theme(axis.text.y = element_text(size = 6))
+p_miss
+ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig1_missing.png",
+       p_miss, width = 8, height = 12)
+```
+Remark: Missing values are caused by the NHANES study design rather than occurring at random (figure1). Interview variables (ID, sex, age, race/ethnicity) are complete. Around 26%
 
