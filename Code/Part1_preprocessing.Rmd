@@ -24,7 +24,7 @@ dim(data)
 head(data[1:10])
 table(sapply(data,class))
 ```
-## A4.
+## A4. Duplicate participants
 ```{r}
 sum(duplicated(data$SEQN))
 ```
@@ -33,11 +33,11 @@ sum(duplicated(data$SEQN))
 head(codebook)
 ```
 Remark:
-The dataset contains 11,933 participants and 486 variables. Each participants ID (SEQN) occurs once, so no duplicates were removed. All categorical factors are stored as numbers and will be converted to factors in step C.
+The dataset contains 11,933 participants and 486 variables. Each participants ID (SEQN) occurs once, so no duplicates were removed. All categorical variables are stored as numbers and will be converted to factors in step C.
 # B. Select variables
 ## B1. Check that core variables are present 
 ```{r}
-core <- c("SEQN", "RIAGENDR", "RIDAGEYR", "BMXBMI", "RHQ031", "RHD043", "LBXSATSI", "RIDEXMON")
+core <- c("SEQN", "RIAGENDR", "RIDAGEYR", "BMXBMI", "LBXSATSI", "LBXFSH", "RIDEXMON")
 core %in% names(data)
 ```
 Remark: The menstrual-status question RHQ031, RHD043 in file RHQ_L are not part of the provided dataset. Menopausal status will therefore be defined later via FSH or age
@@ -59,16 +59,74 @@ lab_vars
 ```
 ## B4. Reduced dataset
 ```{r}
-extra <- c("BMXWAIST", "ALQ111", "ALQ130", "ALQ130", "LBXCOT", "URXPREG", "ALQ121")
+extra <- c("BMXWAIST", "ALQ111", "ALQ121", "ALQ130", "LBXCOT", "URXPREG", "RIDRETH3", "DMDEDUC2", "INDFMPIR")
 keep <- unique(c(core, extra, lab_vars))
 keep <- keep[keep %in% names(data)]
 data_small <- data[, keep]
 dim(data_small)
 ```
-# B5. Overview of the selected variables
+## B5. Overview of the selected variables
 ```{r}
 codebook_small <- codebook[codebook$variable %in% keep, ]
 codebook_small
 ```
-From the 486 available variables, we retained 84 variables: ID and selection variables, the outcome ALT, the exam period for quality control, potential confounders(alcohol use, smoking), pregnancy test, and 78 laboratory measurements. Comment-code columns, survey weights and duplicate SI-units variables were removed, because they are not seperate measurements.
+From the 486 available variables, we retained 87 variables: ID and selection variables, the outcome ALT, the exam period for quality control, potential confounders(alcohol use, smoking), pregnancy test, and 73 laboratory measurements. Comment-code columns, survey weights and duplicate SI-units variables were removed, because they are not seperate measurements.
 # C. Clean the data
+Remark: NHANES uses numeric codes for answers that are not real values (f.e 7 = refused,9 = don'T know, 777/999 for numeric questions). These codes must be identified and recorderd to missing (NA), and categorical variables must be converted to factors.
+## C1. Identify coded variables and suspicious variables
+Remark: Coded variabled were identified in 2 ways: 
+a) variables with 10 of fewer distinct values
+b) variables containing typical NHANES-missing value codes (77, 99, 777, 999)
+c) NHANES missing-value codes are higher than any real answer to the question. For each flagged variable, we therefore checked whether real values above 77 exist. If not (ALQ121, ALQ130), the flagged values lie above all real values and are codes. If so, the flagged values lie among the real values and are real measurements.
+The candidates found this way were checked against the official NHANES codebook.
+```{r}
+# detection of coded variables
+n_unique <- sapply(data_small, function(x) length(unique(x)))
+n_unique[n_unique <= 10]
+n_codes[n_codes > 0]
+n_codes <- sapply(data_small, function(x) sum(x %in% c(77, 99, 777, 999, 7777, 9999)))
+codes <- c(77, 99, 777, 999, 7777, 9999)
+flagged <- names(n_codes[n_codes > 0])
+n_above <- sapply(data_small[, flagged], function(x) sum(x > 77 & !(x %in% codes), na.rm = TRUE))
+n_above
+# values of the coded variables
+table(data_small$RIAGENDR, useNA = "ifany")
+table(data_small$RIDEXMON, useNA = "ifany")
+table(data_small$ALQ111, useNA = "ifany")
+table(data_small$ALQ121, useNA = "ifany")
+table(data_small$ALQ130, useNA = "ifany")
+table(data_small$URXPREG, useNA = "ifany")
+table(data_small$RIDRETH3, useNA = "ifany")
+table(data_small$DMDEDUC2, useNA = "ifany")
+```
+Remark: Seven variables have ten or fewer distinct values: RIAGENDR, RIDEXMON, RIDRETH3, DMDEDUC2, ALQ111, URXPREG and LBDBANO. LBDBANO (basophil count) is a real measurement with few values due to rounding, so it was kept numeric and not recoded. RIDRETH3 (race/Hispanic origin) contains only valid categories and no missing-value codes, so it needs no recoding. Of the 39 variables containing typical missing-value codes, only ALQ121 and ALQ130 have no real values above 77, so only their flagged values are codes, as confirmed in the NHANES codebook.
+## C2. Recode answer codes to missing 
+```{r}
+data_small$ALQ111[data_small$ALQ111 %in% c(7, 9)] <- NA
+data_small$ALQ121[data_small$ALQ121 %in% c(77, 99)] <- NA
+data_small$ALQ130[data_small$ALQ130 %in% c(777, 999)] <- NA
+data_small$URXPREG[data_small$URXPREG %in% c(3, 4)] <- NA
+data_small$DMDEDUC2[data_small$DMDEDUC2 %in% c(7, 9)] <- NA
+data_small$ALQ130[!is.na(data_small$ALQ111) & data_small$ALQ111 == 2] <- 0
+data_small$ALQ130[!is.na(data_small$ALQ121) & data_small$ALQ121 == 0] <- 0
+
+table(data_small$ALQ111, useNA = "ifany")
+table(data_small$ALQ121, useNA = "ifany")
+table(data_small$ALQ130, useNA = "ifany")
+table(data_small$URXPREG, useNA = "ifany")
+table(data_small$DMDEDUC2, useNA = "ifany")
+```
+Remark: Refused and don't-know codes in ALQ111 (7, 9), ALQ121 (77, 99), ALQ130 (777, 999), DMDEDUC2(7,9), and not-done/invalid results in URXPREG (3, 4), were set to NA. Participants who never drank (ALQ111 = 2) or did not drink in the past 12 months (ALQ121 = 0) skipped the drinks-per-day question; their ALQ130 was set to 0, so that non-drinkers are not lost from analyses that use alcohol.
+## C3. Convert categorical variables to factors
+```{r}
+data_small$RIAGENDR <- factor(data_small$RIAGENDR, levels = c(1, 2), labels = c("Male", "Female"))
+data_small$ALQ111 <- factor(data_small$ALQ111, levels = c(1, 2), labels = c("Yes", "No"))
+data_small$URXPREG <- factor(data_small$URXPREG, levels = c(1, 2), labels = c("Positive", "Negative"))
+data_small$RIDEXMON <- as.factor(data_small$RIDEXMON)
+data_small$RIDRETH3 <- factor(data_small$RIDRETH3, levels = c(1, 2, 3, 4, 6, 7), labels = c("Mexican American", "Other Hispanic", "Non-Hispanic White", "Non-Hispanic Black", "Non-Hispanic Asian", "Other/Multiracial"))
+data_small$DMDEDUC2 <- factor(data_small$DMDEDUC2, levels = c(1, 2, 3, 4, 5), labels = c("< 9th grade", "9-11th grade", "High school", "Some college", "College graduate"))
+str(data_small[, c("RIAGENDR", "ALQ111", "URXPREG", "RIDEXMON", "RIDRETH3", "DMDEDUC2")])
+```
+Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result and exam period were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
+
+
