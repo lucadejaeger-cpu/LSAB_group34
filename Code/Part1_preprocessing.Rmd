@@ -9,6 +9,7 @@ editor_options:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
+library(haven)
 ```
 # A. Load the data and first look
 ## A1. Load the data and the codebook  
@@ -29,19 +30,45 @@ table(sapply(data,class))
 ```{r}
 sum(duplicated(data$SEQN))
 ```
-## A5. The codebook
+## A5. Add reproductive health questionnaire (RHQ_L) + merge 2 datasets
+```{r}
+rhq <- read_xpt("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/RHQ_L.xpt")
+dim(rhq)
+rhq <- rhq[, c("SEQN", "RHQ031", "RHD043", "RHQ305")]
+sum(duplicated(rhq$SEQN))
+sum(rhq$SEQN %in% data$SEQN)
+data <- merge(data, rhq, by = "SEQN", all.x = TRUE)
+dim(data)
+table(data$RHQ031, useNA = "ifany")
+
+```
+Remark: The menstrual status variables were not included in the provided dataset. Tree variables from the NHANES 2021–2023 Reproductive Health questionnaire (RHQ_L) were added by matching on SEQN: regular periods in the past 12 months (RHQ031), reason for not having regular periods (RHD043) and bilateral oophorectomy (RHQ305). The questionnaire contains 3,917 women aged 12 years or older, all of whom were present in the dataset.
+
+## A6. Add RHQ_L variables to the codebook
+```{r}
+rhq_codebook <- data.frame(
+  variable = c("RHQ031", "RHD043", "RHQ305"),
+  label = c("Had regular periods in past 12 months", "Reason not having regular periods", "Had both ovaries removed"),
+  file = "RHQ_L",
+  component = "Questionnaire"
+)
+codebook <- rbind(codebook, rhq_codebook)
+tail(codebook, 3)
+```
+
+## A7. The codebook
 ```{r}
 head(codebook)
 ```
 Remark:
-The dataset contains 11,933 participants and 486 variables. Each participants ID (SEQN) occurs once, so no duplicates were removed. All categorical variables are stored as numbers and will be converted to factors in step C.
+The dataset contains 11,933 participants and 489 variables. Participants' ID (SEQN) occurs once, so no duplicates were removed. All categorical variables are stored as numbers and will be converted to factors in step C.
 # B. Select variables
 ## B1. Check that core variables are present 
 ```{r}
-core <- c("SEQN", "RIAGENDR", "RIDAGEYR", "BMXBMI", "LBXSATSI", "LBXFSH", "RIDEXMON")
+core <- c("SEQN", "RIAGENDR", "RIDAGEYR", "BMXBMI", "LBXSATSI", "LBXFSH", "RIDEXMON", "RHQ031", "RHD043", "RHQ305")
 core %in% names(data)
 ```
-Remark: The menstrual-status question RHQ031, RHD043 in file RHQ_L are not part of the provided dataset. Menopausal status will therefore be defined later via FSH or age
+
 ## B2. Source files in the dataset 
 ```{r}
 table(codebook$file)
@@ -71,7 +98,7 @@ dim(data_small)
 codebook_small <- codebook[codebook$variable %in% keep, ]
 codebook_small
 ```
-From the 486 available variables, we retained 87 variables: ID and selection variables, the outcome ALT, the exam period for quality control, potential confounders(alcohol use, smoking), pregnancy test, and 73 laboratory measurements. Comment-code columns, survey weights and duplicate SI-units variables were removed, because they are not seperate measurements.
+From the 486 available variables, we retained 90 variables: ID and selection variables, the outcome ALT, the menstrual status variables and FSH, the exam period for quality control, potential confounders (alcohol use, smoking), pregnancy test, and 73 laboratory measurements. Comment-code columns, survey weights and duplicate SI-units variables were removed, because they are not seperate measurements.
 # C. Clean the data
 Remark: NHANES uses numeric codes for answers that are not real values (f.e 7 = refused,9 = don'T know, 777/999 for numeric questions). These codes must be identified and recorderd to missing (NA), and categorical variables must be converted to factors.
 ## C1. Identify coded variables and suspicious variables
@@ -99,8 +126,11 @@ table(data_small$ALQ130, useNA = "ifany")
 table(data_small$URXPREG, useNA = "ifany")
 table(data_small$RIDRETH3, useNA = "ifany")
 table(data_small$DMDEDUC2, useNA = "ifany")
+table(data_small$RHQ031, useNA = "ifany")
+table(data_small$RHD043, useNA = "ifany")
+table(data_small$RHQ305, useNA = "ifany")
 ```
-Remark: Seven variables have ten or fewer distinct values: RIAGENDR, RIDEXMON, RIDRETH3, DMDEDUC2, ALQ111, URXPREG and LBDBANO. LBDBANO (basophil count) is a real measurement with few values due to rounding, so it was kept numeric and not recoded. RIDRETH3 (race/Hispanic origin) contains only valid categories and no missing-value codes, so it needs no recoding. Of the 39 variables containing typical missing-value codes, only ALQ121 and ALQ130 have no real values above 77, so only their flagged values are codes, as confirmed in the NHANES codebook.
+Remark: Ten variables have ten or fewer distinct values: RIAGENDR, RIDEXMON, RHQ031, RHD043, RHQ305, ALQ111, URXPREG, RIDRETH3, DMDEDUC2 and LBDBANO. LBDBANO (basophil count) is a real measurement with few values due to rounding, so it was kept numeric and not recoded. RIDRETH3 (race/Hispanic origin) contains only valid categories and no missing-value codes, so it needs no recoding. Of the 35 variables containing typical missing-value codes, only RHD043, ALQ121 and ALQ130 have no real values above 77, so only their flagged values are codes, as confirmed in the NHANES codebook. In RHD043, codes 7 (menopause) and 9 (other) are valid answers, not missing-value codes.
 ## C2. Recode answer codes to missing 
 ```{r}
 data_small$ALQ111[data_small$ALQ111 %in% c(7, 9)] <- NA
@@ -108,16 +138,24 @@ data_small$ALQ121[data_small$ALQ121 %in% c(77, 99)] <- NA
 data_small$ALQ130[data_small$ALQ130 %in% c(777, 999)] <- NA
 data_small$URXPREG[data_small$URXPREG %in% c(3, 4)] <- NA
 data_small$DMDEDUC2[data_small$DMDEDUC2 %in% c(7, 9)] <- NA
+data_small$RHQ031[data_small$RHQ031 %in% c(7, 9)] <- NA
+data_small$RHD043[data_small$RHD043 %in% c(77, 99)] <- NA
+data_small$RHQ305[data_small$RHQ305 %in% c(7, 9)] <- NA
 data_small$ALQ130[!is.na(data_small$ALQ111) & data_small$ALQ111 == 2] <- 0
 data_small$ALQ130[!is.na(data_small$ALQ121) & data_small$ALQ121 == 0] <- 0
+```
 
+```{r}
 table(data_small$ALQ111, useNA = "ifany")
 table(data_small$ALQ121, useNA = "ifany")
 table(data_small$ALQ130, useNA = "ifany")
 table(data_small$URXPREG, useNA = "ifany")
 table(data_small$DMDEDUC2, useNA = "ifany")
+table(data_small$RHQ031, useNA = "ifany")
+table(data_small$RHD043, useNA = "ifany")
+table(data_small$RHQ305, useNA = "ifany")
 ```
-Remark: Refused and don't-know codes in ALQ111 (7, 9), ALQ121 (77, 99), ALQ130 (777, 999), DMDEDUC2(7,9), and not-done/invalid results in URXPREG (3, 4), were set to NA. Participants who never drank (ALQ111 = 2) or did not drink in the past 12 months (ALQ121 = 0) skipped the drinks-per-day question; their ALQ130 was set to 0, so that non-drinkers are not lost from analyses that use alcohol.
+Remark: efused and don't-know codes in ALQ111 (7, 9), ALQ121 (77, 99), ALQ130 (777, 999), DMDEDUC2 (7, 9), RHQ031 (7, 9), RHD043 (77, 99) and RHQ305 (7, 9), and not-done/invalid results in URXPREG (3, 4), were set to NA. In RHD043, codes 7 (menopause) and 9 (other) are valid answers and were kept. Participants who never drank (ALQ111 = 2) or did not drink in the past 12 months (ALQ121 = 0) skipped the drinks-per-day question; their ALQ130 was set to 0, so that non-drinkers are not lost from analyses that use alcohol.
 ## C3. Convert categorical variables to factors
 ```{r}
 data_small$RIAGENDR <- factor(data_small$RIAGENDR, levels = c(1, 2), labels = c("Male", "Female"))
@@ -126,20 +164,26 @@ data_small$URXPREG <- factor(data_small$URXPREG, levels = c(1, 2), labels = c("P
 data_small$RIDEXMON <- as.factor(data_small$RIDEXMON)
 data_small$RIDRETH3 <- factor(data_small$RIDRETH3, levels = c(1, 2, 3, 4, 6, 7), labels = c("Mexican American", "Other Hispanic", "Non-Hispanic White", "Non-Hispanic Black", "Non-Hispanic Asian", "Other/Multiracial"))
 data_small$DMDEDUC2 <- factor(data_small$DMDEDUC2, levels = c(1, 2, 3, 4, 5), labels = c("< 9th grade", "9-11th grade", "High school", "Some college", "College graduate"))
-str(data_small[, c("RIAGENDR", "ALQ111", "URXPREG", "RIDEXMON", "RIDRETH3", "DMDEDUC2")])
+data_small$RHQ031 <- factor(data_small$RHQ031, levels = c(1, 2), labels = c("Yes", "No"))
+data_small$RHD043 <- factor(data_small$RHD043, levels = c(1, 2, 3, 7, 9), labels = c("Pregnancy", "Breastfeeding", "Hysterectomy", "Menopause", "Other"))
+data_small$RHQ305 <- factor(data_small$RHQ305, levels = c(1, 2), labels = c("Yes", "No"))
+str(data_small[, c("RIAGENDR", "ALQ111", "URXPREG", "RIDEXMON", "RIDRETH3", "DMDEDUC2", "RHQ031", "RHD043", "RHQ305")])
 ```
-Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result and exam period were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
+Remark: Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result, exam period and the three menstrual status variables (regular periods, reason for no regular periods, bilateral oophorectomy) were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
 # D. Explore the data
 ## D1. Variable types
 Remark: The statistical type of each variable was determined from its meaning in the NHANES codebook. All 73 laboratory variables are continuous measurements.
 ```{r}
 var_types <- data.frame(
   variable = c("SEQN", "RIAGENDR", "RIDAGEYR", "RIDRETH3", "DMDEDUC2", "INDFMPIR", "RIDEXMON",
-               "BMXBMI", "BMXWAIST", "LBXSATSI", "LBXFSH", "ALQ111", "ALQ121", "ALQ130", "LBXCOT", "URXPREG"),
+               "BMXBMI", "BMXWAIST", "LBXSATSI", "LBXFSH", "ALQ111", "ALQ121", "ALQ130", "LBXCOT", "URXPREG",
+               "RHQ031", "RHD043", "RHQ305"),
   description = c("Participant ID", "Sex", "Age (years)", "Race/Hispanic origin", "Education level", "Income-to-poverty ratio", "Exam period",
-                  "BMI (kg/m2)", "Waist circumference (cm)", "ALT (U/L)", "FSH (mIU/mL)", "Ever drank alcohol", "Drinking frequency, past 12 months", "Drinks per day, past 12 months", "Serum cotinine (ng/mL)", "Pregnancy test"),
+                  "BMI (kg/m2)", "Waist circumference (cm)", "ALT (U/L)", "FSH (mIU/mL)", "Ever drank alcohol", "Drinking frequency, past 12 months", "Drinks per day, past 12 months", "Serum cotinine (ng/mL)", "Pregnancy test",
+                  "Regular periods, past 12 months", "Reason no regular periods", "Both ovaries removed"),
   type = c("Identifier", "Nominal (binary)", "Continuous", "Nominal", "Ordinal", "Continuous", "Nominal (binary)",
-           "Continuous", "Continuous", "Continuous", "Continuous", "Nominal (binary)", "Ordinal", "Discrete", "Continuous", "Nominal (binary)")
+           "Continuous", "Continuous", "Continuous", "Continuous", "Nominal (binary)", "Ordinal", "Discrete", "Continuous", "Nominal (binary)",
+           "Nominal (binary)", "Nominal", "Nominal (binary)")
 )
 
 lab_types <- data.frame(
@@ -155,7 +199,7 @@ var_types_all
 
 table(sapply(data_small, class))
 ```
-Remark: all 87 variables were classified by type: 78 are continuous, four nominal binary, one nominal, two ordinal, one discrete and oen identifier.
+Remark: all 87 variables were classified by type: 78 are continuous, six nominal binary, two nominal, two ordinal, one discrete and one identifier.
 ## D2. Missing values
 ```{r}
 miss_pct <- colMeans(is.na(data_small)) * 100
@@ -177,8 +221,7 @@ p_miss
 ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig1_missing.png",
        p_miss, width = 8, height = 12)
 ```
-Remark: Missing values are caused by the NHANES study design rather than occurring at random (figure1). Interview variables (ID, sex, age, race/ethnicity) are complete. 25.8% of the participants were interviewed but not examined (RIDEXMON missing), so all examination and laboratory variables
-are missing for at least this group. Further missingness is due to age-restricted questions (alcohol, education), no blood sample.
+Remark:Missing values are caused by the NHANES study design rather than occurring at random (Figure 1). Interview variables (ID, sex, age, race/ethnicity) are complete. 25.8% of the participants were interviewed but not examined (RIDEXMON missing), so all examination and laboratory variables are missing for at least this group. Further missingness is due to age-restricted questions (alcohol, education), questions asked only to women (menstrual status), no blood sample, and tests performed only in subsamples (e.g., fasting tests, pregnancy test). Because missingness is mainly structural, no imputation was performed; it is handled per analysis.
 ## D3. Descriptive statistics
 ```{r}
 key_vars <- c("RIDAGEYR", "BMXBMI", "BMXWAIST", "LBXSATSI", "LBXFSH", "LBXCOT", "INDFMPIR", "ALQ130")
@@ -258,3 +301,11 @@ p_log
 ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig2_log_ALT.png", p_log, width = 8, height = 4)
 ```
 Remark: ALT was log-transformed (natural log) because of its right skew and high outliers. After transformation, the distribution is approximately symmetric. The original ALT variable was kept in the dataset. Normalisation methods for omics data do not apply to these clinical laboratory measurements. No other variables were transformed in part1: the predictors in part2 (age, BMI) do not need to be normally distributed and transformation of the laboratory variables for part3 depends on the chosen test.
+# F. Save the cleaned dataset + cleaned codebook
+```{r}
+dim(data_small)
+saveRDS(data_small, "/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_cleaned.rds")
+write.csv(data_small, "/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_cleaned.csv", row.names = FALSE)
+write.csv(codebook_small, "/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_codebook_cleaned.csv", row.names = FALSE)
+```
+

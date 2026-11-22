@@ -86,3 +86,6 @@
 "ALQ111","Ever had a drink of any kind of alcohol","ALQ_L","Questionnaire"
 "ALQ121","Past 12 mos how often drink alc bev","ALQ_L","Questionnaire"
 "ALQ130","Avg # alcoholic drinks/day/past 12 mos","ALQ_L","Questionnaire"
+"RHQ031","Had regular periods in past 12 months","RHQ_L","Questionnaire"
+"RHD043","Reason not having regular periods","RHQ_L","Questionnaire"
+"RHQ305","Had both ovaries removed","RHQ_L","Questionnaire"
