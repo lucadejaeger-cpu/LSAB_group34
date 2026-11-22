@@ -231,8 +231,11 @@ round(sapply(data_small[, key_vars], sd, na.rm = TRUE), 2)
 table(data_small$RIAGENDR, useNA = "ifany")
 table(data_small$RIDRETH3, useNA = "ifany")
 table(data_small$DMDEDUC2, useNA = "ifany")
+table(data_small$RHQ031, useNA = "ifany")
+table(data_small$RHD043, useNA = "ifany")
+table(data_small$RHQ305, useNA = "ifany")
 ```
-Remark: The dataset includes participants of all ages (0-80 years, median 37; ages above 80 are coded as 80), which explains the low minimum values of BMI and waist circumference.All minimum and maximum values are physiologically plausible, so no values were removed. ALT, FSH and cotinine are strongly right-skewed (mean is much higher than mean), which motivates the log transformation in step E.
+Remark: The dataset includes participants of all ages (0-80 years, median 37; ages above 80 are coded as 80), which explains the low minimum values of BMI and waist circumference. All minimum and maximum values are physiologically plausible, so no values were removed. ALT, FSH and cotinine are strongly right-skewed (mean much higher than median), which motivates the log transformation in step E.
 ## D4. Distributions
 ```{r}
 ggplot(data_small, aes(x = LBXSATSI)) +
@@ -252,14 +255,14 @@ ggplot(data_small, aes(x = LBXFSH)) +
   geom_histogram(binwidth = 2, na.rm = TRUE) + 
   labs(x = "FSM (mIU/mL)", y = "Number of participants" , title = "Distribution of FSH")
 ```
-<mark> Remark: FSH has a bimodal distibution: a large peak below about 10 mIU/mL and a econd, broad group between 25 and 100 mIU/mL. This pattern is consistent with the rise of FSH after menopause and supports using FSH tpo define menopausal status in part2.
+Remark: FSH has a bimodal distibution: a large peak below about 10 mIU/mL and a econd, broad group between 25 and 100 mIU/mL. This pattern is consistent with the rise of FSH after menopause. In Part 2, menopausal status is defined from the reproductive health questionnaire; FSH is used in a sensitivity analysis.
 ```{r}
 ggplot(data_small, aes(x = BMXBMI)) + 
   geom_histogram(binwidth = 1, na.rm = TRUE) + 
   geom_vline(xintercept = 30, linetype = "dashed") + 
   labs(x = "BMI (kg/m^2)", y = "Number of participants", title = "Distribution of BMI")
 ```
-Remark: BMI is moderately right-skewed, with a peak around 25 kg/m^2 and a tail up to about 75 kg/m^2. The small peak around 15-18 kg/m^2 reflects children, who are included in the full dataset. A substantial share of participants has a BMI > 30 kg/m^2, the inclusion criteria for part2.
+Remark: BMI is moderately right-skewed, with a peak around 25 kg/m^2 and a tail up to about 75 kg/m^2. The small peak around 15-18 kg/m^2 reflects children, who are included in the full dataset. A substantial share of participants has a BMI >= 30 kg/m^2, the inclusion criterion for part2.
 ```{r}
 ggplot(data_small, aes(x = RIDAGEYR)) +
   geom_histogram(binwidth = 2, na.rm = TRUE) +
