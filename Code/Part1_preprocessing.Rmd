@@ -236,3 +236,25 @@ sum(data_small$LBXSATSI > upper | data_small$LBXSATSI < lower, na.rm = TRUE)
 sort(data_small$LBXSATSI, decreasing = TRUE)[1:10]
 ```
 Remark; Outliers in ALT were identified with the IQR method (Q1 = 12 U/L, Q3 = 25 U/L). The upper limit is 44.5 U/L and the lower limit is below zero, so we only look at high outlier. 340 participants have an ALT above 44.5 U/L, with a max of 350 U/L. These values are physiologically plausaible and directly relevant to our RQ. Their influence is reduced by the log transformation in step E. Outliers were examined in detail only for ALT, the outcome of part2; the ranges of other key variables were checked in D3.
+# E. Log transformation of ALT
+## E1. Create logALT
+```{r}
+data_small$logALT <- log(data_small$LBXSATSI)
+summary(data_small$LBXSATSI)
+summary(data_small$logALT)
+```
+## E2. ALT before and after log transformation
+```{r}
+alt_df <- data.frame(
+  value = c(data_small$LBXSATSI, data_small$logALT),
+  scale = rep(c("ALT (U/L)", "log(ALT)"), each = nrow(data_small))
+)
+p_log <- ggplot(alt_df, aes(x = value)) +
+  geom_histogram(bins = 50, na.rm = TRUE) +
+  facet_wrap(~ scale, scales = "free") +
+  labs(x = "Value", y = "Number of participants", title = "ALT before and after log transformation") +
+  theme_minimal()
+p_log
+ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig2_log_ALT.png", p_log, width = 8, height = 4)
+```
+Remark: ALT was log-transformed (natural log) because of its right skew and high outliers. After transformation, the distribution is approximately symmetric. The original ALT variable was kept in the dataset. Normalisation methods for omics data do not apply to these clinical laboratory measurements. No other variables were transformed in part1: the predictors in part2 (age, BMI) do not need to be normally distributed and transformation of the laboratory variables for part3 depends on the chosen test.
