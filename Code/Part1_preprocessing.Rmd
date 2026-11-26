@@ -42,7 +42,7 @@ dim(data)
 table(data$RHQ031, useNA = "ifany")
 
 ```
-Remark: The menstrual status variables were not included in the provided dataset. Tree variables from the NHANES 2021–2023 Reproductive Health questionnaire (RHQ_L) were added by matching on SEQN: regular periods in the past 12 months (RHQ031), reason for not having regular periods (RHD043) and bilateral oophorectomy (RHQ305). The questionnaire contains 3,917 women aged 12 years or older, all of whom were present in the dataset.
+Remark: The menstrual status variables were not included in the provided dataset. Tree variables from the NHANES 2021–2023 Reproductive Health questionnaire (RHQ_L) were added by matching on SEQN: regular periods in the past 12 months (RHQ031), reason for not having regular periods (RHD043) and bilateral oophorectomy (RHQ305). The questionnaire contains 3,917 women aged 12 years or older, all of whom were present in the dataset. gt5tgt
 
 ## A6. Add RHQ_L variables to the codebook
 ```{r}
