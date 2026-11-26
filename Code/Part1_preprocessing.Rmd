@@ -8,14 +8,17 @@ editor_options:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
+install.packages("here")
 library(tidyverse)
 library(haven)
+library(here)
+
 ```
 # A. Load the data and first look
 ## A1. Load the data and the codebook  
 ```{r}
-data <- read.csv("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_20212023_merged_filtered 1.csv")
-codebook <- read.csv("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_20212023_codebook_filtered 1.csv", fileEncoding = "latin1")
+data <- read.csv(here("data", "NHANES_20212023_merged_filtered 1.csv"))
+codebook <- read.csv(here("data", "NHANES_20212023_codebook_filtered 1.csv"), fileEncoding = "latin1")
 ```
 ## A2. Size of the dataset
 ```{r}
