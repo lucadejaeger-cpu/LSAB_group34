@@ -310,8 +310,9 @@ Remark: ALT was log-transformed (natural log) because of its right skew and high
 # F. Save the cleaned dataset + cleaned codebook
 ```{r}
 dim(data_small)
-saveRDS(data_small, "/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_cleaned.rds")
-write.csv(data_small, "/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_cleaned.csv", row.names = FALSE)
-write.csv(codebook_small, "/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/NHANES_codebook_cleaned.csv", row.names = FALSE)
+saveRDS(data_small, here("data", "NHANES_cleaned.rds"))
+write.csv(data_small, here("data", "NHANES_cleaned.csv"), row.names = FALSE)
+write.csv(codebook_small, here("data", "NHANES_codebook_cleaned.csv"), row.names = FALSE)
 ```
+
 
