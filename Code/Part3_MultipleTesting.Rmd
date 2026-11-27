@@ -1,0 +1,321 @@
+---
+title: "Part3_MultipleTesting"
+output: html_document
+date: "2026-11-27"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# 1. Study population and research question
+
+The aim of this analysis is to investigate whether biomarker levels differ between premenopausal and postmenopausal women with obesity.
+
+We include adult women aged 20 years or older with a BMI of at least 30. The main contrast of interest is **postmenopausal (Post) versus premenopausal (Pre)** women.
+
+We use the same menopause classification as in Part 2. Premenopausal women are the reference group.
+
+```{r load-and-cohort}
+library(tidyverse)
+library(here)
+library(knitr)
+
+NHANES_cleaned <- readRDS(
+  here("data", "NHANES_cleaned.rds")
+)
+
+NHANES_part3 <- NHANES_cleaned %>%
+  filter(
+    RIAGENDR == "Female",
+    RIDAGEYR >= 20,
+    BMXBMI >= 30
+  ) %>%
+  mutate(
+    meno_group = case_when(
+      RHQ031 == "Yes" &
+        (
+          is.na(RHD043) |
+          !str_detect(
+            coalesce(RHD043, ""),
+            regex("pregnan|breastfeed", ignore_case = TRUE)
+          )
+        ) ~ "Pre",
+
+      RHQ031 == "No" &
+        (
+          RHD043 == "Menopause" |
+          RHQ305 == "Yes" |
+          RIDAGEYR >= 55
+        ) ~ "Post",
+
+      TRUE ~ NA_character_
+    ),
+    meno_group = factor(
+      meno_group,
+      levels = c("Pre", "Post")
+    )
+  ) %>%
+  filter(!is.na(meno_group))
+
+# Number of participants per group
+NHANES_part3 %>%
+  count(meno_group)
+
+# Total number of participants
+nrow(NHANES_part3)
+```
+
+The resulting study population contains **1,125 women: 401 premenopausal and 724 postmenopausal**.
+
+# 2. Biomarker selection and filtering
+
+We selected 20 biomarkers in advance based on their biological relevance to liver health, metabolism, inflammation, iron status, vitamin D and reproductive hormones. ALT was excluded because it was already investigated as the primary outcome in Part 2.
+
+The biomarkers were selected independently of menopause group membership.
+
+Before testing, we excluded features that were unavailable, had more than 40% missing observations, were non-numeric or had zero variance. Missingness and variance were assessed across the entire study population, without using group labels.
+
+```{r select-and-filter}
+selected_20 <- c(
+  # Liver health
+  "LBXSASSI", "LBXSAPSI", "LBXSGTSI", "LBXSTB", "LBXSAL",
+
+  # Lipids and metabolism
+  "LBXTC", "LBDHDD", "LBXSTR", "LBXGH", "LBXSGL", "LBXSUA",
+
+  # Inflammation, iron and vitamin D
+  "LBXHSCRP", "LBXSIR", "LBXVIDMS",
+
+  # Reproductive hormones
+  "LBXFSH", "LBXLUH", "LBXEST", "LBXPG4", "LBXAMH", "LBXSHBG"
+)
+
+# Check which selected biomarkers are available
+available_features <- selected_20[
+  selected_20 %in% names(NHANES_part3)
+]
+
+missing_features <- setdiff(
+  selected_20,
+  available_features
+)
+
+# Keep numeric features only
+numeric_features <- available_features[
+  map_lgl(
+    available_features,
+    ~ is.numeric(NHANES_part3[[.x]])
+  )
+]
+
+# Calculate missingness and variance
+feature_info <- tibble(
+  feature = numeric_features,
+  missing_percentage = map_dbl(
+    numeric_features,
+    ~ mean(is.na(NHANES_part3[[.x]])) * 100
+  ),
+  variance = map_dbl(
+    numeric_features,
+    ~ var(NHANES_part3[[.x]], na.rm = TRUE)
+  )
+)
+
+# Apply filtering criteria
+features_to_test <- feature_info %>%
+  filter(
+    missing_percentage <= 40,
+    is.finite(variance),
+    variance > 0
+  ) %>%
+  pull(feature)
+
+# Report selection and filtering
+cat("Initially selected:", length(selected_20), "\n")
+cat("Not available:", length(missing_features), "\n")
+cat("Available numeric biomarkers:", length(numeric_features), "\n")
+cat("Number of biomarkers tested:", length(features_to_test), "\n")
+
+if (length(features_to_test) != 20) {
+  stop("The analysis requires 20 eligible biomarkers. Check the selection and filtering results.")
+}
+
+# Display filtering information
+feature_info %>%
+  mutate(
+    retained = feature %in% features_to_test
+  ) %>%
+  select(feature, missing_percentage, variance, retained) %>%
+  kable(digits = 2)
+```
+
+All 20 selected biomarkers were available and passed the filtering criteria. Therefore, **20 biomarkers were included in the multiple testing analysis**.
+
+# 3. Statistical model and multiple testing correction
+
+For each biomarker, we fit a separate linear regression model:
+
+$$\log(Y) = \beta_0 + \beta_1(\text{Menopause group}) + \beta_2(\text{Age}) + \beta_3(\text{BMI}) + \epsilon$$
+
+The coefficient of interest is \(\beta_1\), representing the adjusted difference between postmenopausal and premenopausal women.
+
+All models adjust for age and BMI. Biomarker values are log-transformed when all observations are positive. If zero values ockzcur, `log1p()` is used; if negative values occur, the original scale is retained. The transformation used is recorded in the results.
+
+Because 20 separate hypotheses are tested, we apply the **Benjamini-Hochberg (BH) correction** to control the false discovery rate at 5%.
+
+```{r run-models-and-bh}
+results <- map_dfr(features_to_test, function(f) {
+
+  d <- NHANES_part3 %>%
+    select(
+      meno_group,
+      RIDAGEYR,
+      BMXBMI,
+      y = all_of(f)
+    ) %>%
+    drop_na()
+
+  # Transform the biomarker
+  if (all(d$y > 0)) {
+    d$outcome <- log(d$y)
+    transformation <- "log"
+  } else if (all(d$y >= 0)) {
+    d$outcome <- log1p(d$y)
+    transformation <- "log1p"
+  } else {
+    d$outcome <- d$y
+    transformation <- "original scale"
+  }
+
+  # Fit the linear regression model
+  model <- lm(
+    outcome ~ meno_group + RIDAGEYR + BMXBMI,
+    data = d
+  )
+
+  s <- summary(model)$coefficients["meno_groupPost", ]
+
+  tibble(
+    feature = f,
+    n = nrow(d),
+    estimate = unname(s["Estimate"]),
+    standard_error = unname(s["Std. Error"]),
+    p_value = unname(s["Pr(>|t|)"]),
+    transformation = transformation
+  )
+}) %>%
+  mutate(
+    p_adjusted = p.adjust(p_value, method = "BH"),
+    significant = p_adjusted < 0.05
+  ) %>%
+  arrange(p_adjusted)
+
+# Report the number of significant results
+cat("Number of biomarkers tested:", nrow(results), "\n")
+cat(
+  "Significant after BH correction:",
+  sum(results$significant),
+  "\n"
+)
+
+# Display all results
+results %>%
+  select(
+    feature,
+    n,
+    estimate,
+    p_value,
+    p_adjusted,
+    significant
+  ) %>%
+  kable(digits = 4)
+```
+
+The coefficient (`estimate`) represents the adjusted difference on the transformed outcome scale. A positive coefficient indicates a higher estimated value in postmenopausal women, while a negative coefficient indicates a lower estimated value.
+
+# 4. Visualisation
+
+The volcano plot displays the estimated differences against the negative logarithm of the raw p-values. Colours indicate whether a biomarker remains statistically significant after BH correction.
+
+The horizontal dashed line represents the raw p-value threshold of 0.05. Statistical significance after multiple testing correction is indicated by the point colours.
+
+```{r volcano-plot, fig.width=8.5, fig.height=6}
+dir.create(
+  here("Figures"),
+  showWarnings = FALSE
+)
+
+p_volcano <- ggplot(
+  results,
+  aes(
+    x = estimate,
+    y = -log10(p_value),
+    colour = significant,
+    label = feature
+  )
+) +
+  geom_point(size = 3, alpha = 0.85) +
+  geom_text(
+    vjust = -0.8,
+    size = 3,
+    check_overlap = TRUE
+  ) +
+  geom_hline(
+    yintercept = -log10(0.05),
+    linetype = "dashed",
+    colour = "grey50"
+  ) +
+  scale_colour_manual(
+    values = c(
+      "FALSE" = "grey60",
+      "TRUE" = "#D95F02"
+    ),
+    labels = c(
+      "Not significant after BH correction",
+      "Significant after BH correction"
+    )
+  ) +
+  labs(
+    title = "Multiple testing across 20 biomarkers",
+    subtitle = "Postmenopausal versus premenopausal women",
+    x = "Estimated difference on the transformed scale",
+    y = expression(-log[10](p[raw])),
+    colour = "BH significance"
+  ) +
+  theme_minimal()
+
+p_volcano
+
+ggsave(
+  here("Figures", "fig3_volcano_part3.png"),
+  p_volcano,
+  width = 8.5,
+  height = 6
+)
+```
+
+# 5. Results and interpretation
+
+A total of **20 biomarkers** were tested in 1,125 women with obesity. All 20 passed the pre-specified filtering criteria.
+
+After Benjamini-Hochberg correction, **15 out of 20 biomarkers were statistically significant** at an adjusted p-value below 0.05.
+
+The strongest associations were observed for reproductive hormones. FSH and LH had positive coefficients, whereas AMH, estradiol, progesterone and SHBG had negative coefficients. This indicates higher adjusted levels of FSH and LH and lower adjusted levels of AMH, estradiol, progesterone and SHBG in postmenopausal women.
+
+Significant associations were also observed for ALP, GGT, albumin, uric acid, iron, triglycerides, HbA1c, AST and total cholesterol. All these biomarkers had positive coefficients, indicating higher adjusted values in postmenopausal women.
+
+Five biomarkers were not statistically significant after correction: glucose, HDL cholesterol, total bilirubin, hs-CRP and vitamin D. This does not prove that there are no differences; it means that the analysis did not provide sufficient statistical evidence of an association after multiple testing correction.
+
+Overall, the results suggest that menopause group is associated with differences in several reproductive hormones and other metabolic and liver-related biomarkers in women with obesity. These findings represent adjusted associations and do not establish causal effects.
+
+An important limitation is that the menopause classification partly uses age (55 years or older), while age is also included as a covariate in the regression models. Furthermore, the analysis uses ordinary linear regression and does not account for the complex sampling design of NHANES.
+
+# 6. Save the results
+
+```{r save-results}
+write_csv(
+  results,
+  here("part3_multiple_testing_results.csv")
+)
+```
