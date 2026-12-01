@@ -114,9 +114,9 @@ The candidates found this way were checked against the official NHANES codebook.
 # detection of coded variables
 n_unique <- sapply(data_small, function(x) length(unique(x)))
 n_unique[n_unique <= 10]
-n_codes[n_codes > 0]
-n_codes <- sapply(data_small, function(x) sum(x %in% c(77, 99, 777, 999, 7777, 9999)))
 codes <- c(77, 99, 777, 999, 7777, 9999)
+n_codes <- sapply(data_small, function(x) sum(x %in% codes))
+n_codes[n_codes > 0]
 flagged <- names(n_codes[n_codes > 0])
 n_above <- sapply(data_small[, flagged], function(x) sum(x > 77 & !(x %in% codes), na.rm = TRUE))
 n_above
@@ -315,4 +315,12 @@ write.csv(data_small, here("data", "NHANES_cleaned.csv"), row.names = FALSE)
 write.csv(codebook_small, here("data", "NHANES_codebook_cleaned.csv"), row.names = FALSE)
 ```
 
+# G. Study population for Part 2-4
+```{r}
+## Women
+G1_women <- NHANES_cleaned %>%
+  filter(RIAGENDR == "Female")
+nrow(G1_women)
+## Age 20 or older
+```
 
