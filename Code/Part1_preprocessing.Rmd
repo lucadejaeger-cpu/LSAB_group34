@@ -12,6 +12,8 @@ install.packages("here")
 library(tidyverse)
 library(haven)
 library(here)
+install.packages("corrplot")
+library(corrplot)
 
 ```
 # A. Load the data and first look
@@ -45,7 +47,7 @@ dim(data)
 table(data$RHQ031, useNA = "ifany")
 
 ```
-Remark: The menstrual status variables were not included in the provided dataset. Tree variables from the NHANES 2021–2023 Reproductive Health questionnaire (RHQ_L) were added by matching on SEQN: regular periods in the past 12 months (RHQ031), reason for not having regular periods (RHD043) and bilateral oophorectomy (RHQ305). The questionnaire contains 3,917 women aged 12 years or older, all of whom were present in the dataset. gt5tgt
+**Remark**: The menstrual status variables were not included in the provided dataset. Tree variables from the NHANES 2021–2023 Reproductive Health questionnaire (RHQ_L) were added by matching on SEQN: regular periods in the past 12 months (RHQ031), reason for not having regular periods (RHD043) and bilateral oophorectomy (RHQ305). The questionnaire contains 3,917 women aged 12 years or older, all of whom were present in the dataset. gt5tgt
 
 ## A6. Add RHQ_L variables to the codebook
 ```{r}
@@ -63,8 +65,7 @@ tail(codebook, 3)
 ```{r}
 head(codebook)
 ```
-Remark:
-The dataset contains 11,933 participants and 489 variables. Participants' ID (SEQN) occurs once, so no duplicates were removed. All categorical variables are stored as numbers and will be converted to factors in step C.
+**Remark**: The dataset contains 11,933 participants and 489 variables. Participants' ID (SEQN) occurs once, so no duplicates were removed. All categorical variables are stored as numbers and will be converted to factors in step C.
 # B. Select variables
 ## B1. Check that core variables are present 
 ```{r}
@@ -101,11 +102,11 @@ dim(data_small)
 codebook_small <- codebook[codebook$variable %in% keep, ]
 codebook_small
 ```
-From the 486 available variables, we retained 90 variables: ID and selection variables, the outcome ALT, the menstrual status variables and FSH, the exam period for quality control, potential confounders (alcohol use, smoking), pregnancy test, and 73 laboratory measurements. Comment-code columns, survey weights and duplicate SI-units variables were removed, because they are not seperate measurements.
+**Remark**:From the 486 available variables, we retained 90 variables: ID and selection variables, the outcome ALT, the menstrual status variables and FSH, the exam period for quality control, potential confounders (alcohol use, smoking), pregnancy test, and 73 laboratory measurements. Comment-code columns, survey weights and duplicate SI-units variables were removed, because they are not seperate measurements.
 # C. Clean the data
-Remark: NHANES uses numeric codes for answers that are not real values (f.e 7 = refused,9 = don'T know, 777/999 for numeric questions). These codes must be identified and recorderd to missing (NA), and categorical variables must be converted to factors.
+**Remark**: NHANES uses numeric codes for answers that are not real values (f.e 7 = refused,9 = don'T know, 777/999 for numeric questions). These codes must be identified and recorderd to missing (NA), and categorical variables must be converted to factors.
 ## C1. Identify coded variables and suspicious variables
-Remark: Coded variabled were identified in 2 ways: 
+**Remark**: Coded variabled were identified in 2 ways: 
 a) variables with 10 of fewer distinct values
 b) variables containing typical NHANES-missing value codes (77, 99, 777, 999)
 c) NHANES missing-value codes are higher than any real answer to the question. For each flagged variable, we therefore checked whether real values above 77 exist. If not (ALQ121, ALQ130), the flagged values lie above all real values and are codes. If so, the flagged values lie among the real values and are real measurements.
@@ -133,7 +134,7 @@ table(data_small$RHQ031, useNA = "ifany")
 table(data_small$RHD043, useNA = "ifany")
 table(data_small$RHQ305, useNA = "ifany")
 ```
-Remark: Ten variables have ten or fewer distinct values: RIAGENDR, RIDEXMON, RHQ031, RHD043, RHQ305, ALQ111, URXPREG, RIDRETH3, DMDEDUC2 and LBDBANO. LBDBANO (basophil count) is a real measurement with few values due to rounding, so it was kept numeric and not recoded. RIDRETH3 (race/Hispanic origin) contains only valid categories and no missing-value codes, so it needs no recoding. Of the 35 variables containing typical missing-value codes, only RHD043, ALQ121 and ALQ130 have no real values above 77, so only their flagged values are codes, as confirmed in the NHANES codebook. In RHD043, codes 7 (menopause) and 9 (other) are valid answers, not missing-value codes.
+**Remark**: Ten variables have ten or fewer distinct values: RIAGENDR, RIDEXMON, RHQ031, RHD043, RHQ305, ALQ111, URXPREG, RIDRETH3, DMDEDUC2 and LBDBANO. LBDBANO (basophil count) is a real measurement with few values due to rounding, so it was kept numeric and not recoded. RIDRETH3 (race/Hispanic origin) contains only valid categories and no missing-value codes, so it needs no recoding. Of the 35 variables containing typical missing-value codes, only RHD043, ALQ121 and ALQ130 have no real values above 77, so only their flagged values are codes, as confirmed in the NHANES codebook. In RHD043, codes 7 (menopause) and 9 (other) are valid answers, not missing-value codes.
 ## C2. Recode answer codes to missing 
 ```{r}
 data_small$ALQ111[data_small$ALQ111 %in% c(7, 9)] <- NA
@@ -158,7 +159,7 @@ table(data_small$RHQ031, useNA = "ifany")
 table(data_small$RHD043, useNA = "ifany")
 table(data_small$RHQ305, useNA = "ifany")
 ```
-Remark: efused and don't-know codes in ALQ111 (7, 9), ALQ121 (77, 99), ALQ130 (777, 999), DMDEDUC2 (7, 9), RHQ031 (7, 9), RHD043 (77, 99) and RHQ305 (7, 9), and not-done/invalid results in URXPREG (3, 4), were set to NA. In RHD043, codes 7 (menopause) and 9 (other) are valid answers and were kept. Participants who never drank (ALQ111 = 2) or did not drink in the past 12 months (ALQ121 = 0) skipped the drinks-per-day question; their ALQ130 was set to 0, so that non-drinkers are not lost from analyses that use alcohol.
+**Remark**: efused and don't-know codes in ALQ111 (7, 9), ALQ121 (77, 99), ALQ130 (777, 999), DMDEDUC2 (7, 9), RHQ031 (7, 9), RHD043 (77, 99) and RHQ305 (7, 9), and not-done/invalid results in URXPREG (3, 4), were set to NA. In RHD043, codes 7 (menopause) and 9 (other) are valid answers and were kept. Participants who never drank (ALQ111 = 2) or did not drink in the past 12 months (ALQ121 = 0) skipped the drinks-per-day question; their ALQ130 was set to 0, so that non-drinkers are not lost from analyses that use alcohol.
 ## C3. Convert categorical variables to factors
 ```{r}
 data_small$RIAGENDR <- factor(data_small$RIAGENDR, levels = c(1, 2), labels = c("Male", "Female"))
@@ -172,10 +173,10 @@ data_small$RHD043 <- factor(data_small$RHD043, levels = c(1, 2, 3, 7, 9), labels
 data_small$RHQ305 <- factor(data_small$RHQ305, levels = c(1, 2), labels = c("Yes", "No"))
 str(data_small[, c("RIAGENDR", "ALQ111", "URXPREG", "RIDEXMON", "RIDRETH3", "DMDEDUC2", "RHQ031", "RHD043", "RHQ305")])
 ```
-Remark: Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result, exam period and the three menstrual status variables (regular periods, reason for no regular periods, bilateral oophorectomy) were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
+**Remark**: Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result, exam period and the three menstrual status variables (regular periods, reason for no regular periods, bilateral oophorectomy) were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
 # D. Explore the data
 ## D1. Variable types
-Remark: The statistical type of each variable was determined from its meaning in the NHANES codebook. All 73 laboratory variables are continuous measurements.
+**Remark**: The statistical type of each variable was determined from its meaning in the NHANES codebook. All 73 laboratory variables are continuous measurements.
 ```{r}
 var_types <- data.frame(
   variable = c("SEQN", "RIAGENDR", "RIDAGEYR", "RIDRETH3", "DMDEDUC2", "INDFMPIR", "RIDEXMON",
@@ -202,7 +203,7 @@ var_types_all
 
 table(sapply(data_small, class))
 ```
-Remark: all 87 variables were classified by type: 78 are continuous, six nominal binary, two nominal, two ordinal, one discrete and one identifier.
+**Remark**: all 87 variables were classified by type: 78 are continuous, six nominal binary, two nominal, two ordinal, one discrete and one identifier.
 ## D2. Missing values
 ```{r}
 miss_pct <- colMeans(is.na(data_small)) * 100
@@ -224,7 +225,7 @@ p_miss
 ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig1_missing.png",
        p_miss, width = 8, height = 12)
 ```
-Remark:Missing values are caused by the NHANES study design rather than occurring at random (Figure 1). Interview variables (ID, sex, age, race/ethnicity) are complete. 25.8% of the participants were interviewed but not examined (RIDEXMON missing), so all examination and laboratory variables are missing for at least this group. Further missingness is due to age-restricted questions (alcohol, education), questions asked only to women (menstrual status), no blood sample, and tests performed only in subsamples (e.g., fasting tests, pregnancy test). Because missingness is mainly structural, no imputation was performed; it is handled per analysis.
+**Remark**:Missing values are caused by the NHANES study design rather than occurring at random (Figure 1). Interview variables (ID, sex, age, race/ethnicity) are complete. 25.8% of the participants were interviewed but not examined (RIDEXMON missing), so all examination and laboratory variables are missing for at least this group. Further missingness is due to age-restricted questions (alcohol, education), questions asked only to women (menstrual status), no blood sample, and tests performed only in subsamples (e.g., fasting tests, pregnancy test). Because missingness is mainly structural, no imputation was performed; it is handled per analysis.
 ## D3. Descriptive statistics
 ```{r}
 key_vars <- c("RIDAGEYR", "BMXBMI", "BMXWAIST", "LBXSATSI", "LBXFSH", "LBXCOT", "INDFMPIR", "ALQ130")
@@ -238,7 +239,7 @@ table(data_small$RHQ031, useNA = "ifany")
 table(data_small$RHD043, useNA = "ifany")
 table(data_small$RHQ305, useNA = "ifany")
 ```
-Remark: The dataset includes participants of all ages (0-80 years, median 37; ages above 80 are coded as 80), which explains the low minimum values of BMI and waist circumference. All minimum and maximum values are physiologically plausible, so no values were removed. ALT, FSH and cotinine are strongly right-skewed (mean much higher than median), which motivates the log transformation in step E.
+**Remark**: The dataset includes participants of all ages (0-80 years, median 37; ages above 80 are coded as 80), which explains the low minimum values of BMI and waist circumference. All minimum and maximum values are physiologically plausible, so no values were removed. ALT, FSH and cotinine are strongly right-skewed (mean much higher than median), which motivates the log transformation in step E.
 ## D4. Distributions
 ```{r}
 ggplot(data_small, aes(x = LBXSATSI)) +
@@ -246,33 +247,33 @@ ggplot(data_small, aes(x = LBXSATSI)) +
   coord_cartesian(xlim = c(0, 100)) +
   labs(x = "ALT (U/L)", y = "Number of participants", title = "Distribution of ALT")
 ```
-Remark: ALT is right-skewed: most participants have values between 10-30 U/L, with a long tail of high values up to 350 U/L (the plot is zoomed  to 0-100 U/L for readability). This motivated for a log transformation.
+**Remark**: ALT is right-skewed: most participants have values between 10-30 U/L, with a long tail of high values up to 350 U/L (the plot is zoomed  to 0-100 U/L for readability). This motivated for a log transformation.
 ```{r}
 ggplot(data_small, aes(x = LBXSATSI)) + 
   geom_boxplot(na.rm = TRUE) + 
   labs(x = "ALT (U/L)", title = "boxplot of ALT")
 ```
-Remark: The boxplot confirms the right-skew: the box; Q1-Q3, 12-25 U/L; lies at low values, and many points lie above the upper whisper (Q3 + 1.5 x IQR = 44.5 U/L), up to 350 U/L.
+**Remark**: The boxplot confirms the right-skew: the box; Q1-Q3, 12-25 U/L; lies at low values, and many points lie above the upper whisper (Q3 + 1.5 x IQR = 44.5 U/L), up to 350 U/L.
 ```{r}
 ggplot(data_small, aes(x = LBXFSH)) + 
   geom_histogram(binwidth = 2, na.rm = TRUE) + 
   labs(x = "FSM (mIU/mL)", y = "Number of participants" , title = "Distribution of FSH")
 ```
-Remark: FSH has a bimodal distibution: a large peak below about 10 mIU/mL and a econd, broad group between 25 and 100 mIU/mL. This pattern is consistent with the rise of FSH after menopause. In Part 2, menopausal status is defined from the reproductive health questionnaire; FSH is used in a sensitivity analysis.
+**Remark**: FSH has a bimodal distibution: a large peak below about 10 mIU/mL and a econd, broad group between 25 and 100 mIU/mL. This pattern is consistent with the rise of FSH after menopause. In Part 2, menopausal status is defined from the reproductive health questionnaire; FSH is used in a sensitivity analysis.
 ```{r}
 ggplot(data_small, aes(x = BMXBMI)) + 
   geom_histogram(binwidth = 1, na.rm = TRUE) + 
   geom_vline(xintercept = 30, linetype = "dashed") + 
   labs(x = "BMI (kg/m^2)", y = "Number of participants", title = "Distribution of BMI")
 ```
-Remark: BMI is moderately right-skewed, with a peak around 25 kg/m^2 and a tail up to about 75 kg/m^2. The small peak around 15-18 kg/m^2 reflects children, who are included in the full dataset. A substantial share of participants has a BMI >= 30 kg/m^2, the inclusion criterion for part2.
+**Remark**: BMI is moderately right-skewed, with a peak around 25 kg/m^2 and a tail up to about 75 kg/m^2. The small peak around 15-18 kg/m^2 reflects children, who are included in the full dataset. A substantial share of participants has a BMI >= 30 kg/m^2, the inclusion criterion for part2.
 ```{r}
 ggplot(data_small, aes(x = RIDAGEYR)) +
   geom_histogram(binwidth = 2, na.rm = TRUE) +
   geom_vline(xintercept = 20, linetype = "dashed") +
   labs(x = "Age (years)", y = "Number of participants", title = "Distribution of age")
 ```
-Remark: Age ranges from 0 to 80 years, with a large group of children and adolescents (0-19 years) who are excluded from part 2. The peak at 80 years reflects NHANES top-coding: all participants aged 80 or older are recorded as 80.
+**Remark**: Age ranges from 0 to 80 years, with a large group of children and adolescents (0-19 years) who are excluded from part 2. The peak at 80 years reflects NHANES top-coding: all participants aged 80 or older are recorded as 80.
 ## D5. Outliers in ALT 
 ```{r}
 Q1 <- quantile(data_small$LBXSATSI, 0.25, na.rm = TRUE)
@@ -284,7 +285,7 @@ c(Q1 = Q1, Q3 = Q3, lower = lower, upper = upper)
 sum(data_small$LBXSATSI > upper | data_small$LBXSATSI < lower, na.rm = TRUE)
 sort(data_small$LBXSATSI, decreasing = TRUE)[1:10]
 ```
-Remark; Outliers in ALT were identified with the IQR method (Q1 = 12 U/L, Q3 = 25 U/L). The upper limit is 44.5 U/L and the lower limit is below zero, so we only look at high outlier. 340 participants have an ALT above 44.5 U/L, with a max of 350 U/L. These values are physiologically plausaible and directly relevant to our RQ. Their influence is reduced by the log transformation in step E. Outliers were examined in detail only for ALT, the outcome of part2; the ranges of other key variables were checked in D3.
+**Remark**; Outliers in ALT were identified with the IQR method (Q1 = 12 U/L, Q3 = 25 U/L). The upper limit is 44.5 U/L and the lower limit is below zero, so we only look at high outlier. 340 participants have an ALT above 44.5 U/L, with a max of 350 U/L. These values are physiologically plausaible and directly relevant to our RQ. Their influence is reduced by the log transformation in step E. Outliers were examined in detail only for ALT, the outcome of part2; the ranges of other key variables were checked in D3.
 # E. Log transformation of ALT
 ## E1. Create logALT
 ```{r}
@@ -306,7 +307,7 @@ p_log <- ggplot(alt_df, aes(x = value)) +
 p_log
 ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig2_log_ALT.png", p_log, width = 8, height = 4)
 ```
-Remark: ALT was log-transformed (natural log) because of its right skew and high outliers. After transformation, the distribution is approximately symmetric. The original ALT variable was kept in the dataset. Normalisation methods for omics data do not apply to these clinical laboratory measurements. No other variables were transformed in part1: the predictors in part2 (age, BMI) do not need to be normally distributed and transformation of the laboratory variables for part3 depends on the chosen test.
+**Remark**: ALT was log-transformed (natural log) because of its right skew and high outliers. After transformation, the distribution is approximately symmetric. The original ALT variable was kept in the dataset. Normalisation methods for omics data do not apply to these clinical laboratory measurements. No other variables were transformed in part1: the predictors in part2 (age, BMI) do not need to be normally distributed and transformation of the laboratory variables for part3 depends on the chosen test.
 # F. Save the cleaned dataset + cleaned codebook
 ```{r}
 dim(data_small)
@@ -322,5 +323,124 @@ G1_women <- NHANES_cleaned %>%
   filter(RIAGENDR == "Female")
 nrow(G1_women)
 ## Age 20 or older
+G2_adults <- G1_women %>%
+  filter(RIDAGEYR >=20)
+nrow(G2_adults)
+## BMI 30 or higher
+G3_obese <- G2_adults %>%
+  filter(BMXBMI >=30)
+nrow(G3_obese)
+## Pre- or postmenopausal group
+G4_meno <- G3_obese %>%                           
+  mutate(
+    meno_group = case_when(                      
+      RHQ031 == "Yes" ~ "Pre",                    
+      RHQ031 == "No" &                            
+        (RHD043 == "Menopause" |                  
+         RHQ305 == "Yes" |                        
+         RIDAGEYR >= 55) ~ "Post",                
+      TRUE ~ NA_character_                       
+    ),
+    meno_group = factor(meno_group,
+                        levels = c("Pre", "Post")) 
+  ) %>%
+  filter(!is.na(meno_group))                      
+nrow(G4_meno)       
+## Final study population 
+NHANES_population <- G4_meno                      
+table(NHANES_population$meno_group)               
+sum(is.na(NHANES_population$LBXSATSI))
+## Save for parts 2,3 and 4
+saveRDS(NHANES_population,
+        here("data", "NHANES_population.rds"))
 ```
 
+## H. Quality control
+## H1. Only including adults with complete lab values 
+```{r}
+H_adults <- NHANES_cleaned %>% 
+  filter(RIDAGEYR >=20)
+H_labs <- c("LBXSATSI",
+            "LBXSASSI", "LBXSAPSI", "LBXSGTSI", "LBXSTB", "LBXSAL",
+            "LBXTC", "LBDHDD", "LBXSTR", "LBXGH", "LBXSGL", "LBXSUA",
+            "LBXHSCRP", "LBXSIR", "LBXVIDMS",
+            "LBXFSH", "LBXLUH", "LBXEST", "LBXPG4", "LBXAMH", "LBXSHBG")
+H_data <- H_adults %>%
+  select(SEQN, RIAGENDR, RIDEXMON, all_of(H_labs)) %>%
+  drop_na()
+
+nrow(H_data)
+table(H_data$RIAGENDR)
+table(H_data$RIDEXMON)
+sapply(H_data[H_labs], min)
+```
+**Remark**: Quality control used adults aged >=20 years with complete values for ALT and the 20 part3 biomarkers (n = 5337, male = 2416, female = 2921).
+**Reason:** These are the variables analysed later, and the PCR cannot handle NA-values. Men are included to colour the PCA by sex.
+## H2. Log-transform the lab values
+```{r}
+H_log <- H_data
+H_log[H_labs] <- log(H_data[H_labs]) 
+
+summary(H_log[c("LBXHSCRP", "LBXSTR")])
+```
+**Remark**: All 21 biomarkers were log-transformed
+**reasoning:** Many laboratory values are right-skewed; without log-transformation, a few extreme values would dominate the PCA. All values are above 0.
+## H3. Standardise the log-transformed lab values
+```{r}
+H_scaled <- scale(H_log[H_labs])
+
+round(colMeans(H_scaled, 2)) # we calculate the mean of every column, rounded to 2 decimals. After standardising, every mean should be 0
+round(apply(H_scaled, 2, sd), 2) # we calculate the SD of every column. After standardising, every SD should be 1.
+```
+**Remark**: The log-transformed biomarkers were standardised (z-scores: mean 0, standard deviation 1)
+**reasoning:** The biomarkers had very different units and ranges: without the standardisation, variables with large values would dominate the PCA.
+## H4. Correlation plot
+```{r}
+H_cor <- cor(H_scaled)
+corrplot(H_cor, method = "color", type ="upper", tl.cex = 0.7, tl.col = "black")
+```
+**Remark**: A correlation plot of the 21 standardises biomarkers
+**reasoning:** Biomarkers that are biologically related (ALT and AST, FSH adn LH, total cholesterol and HDL) are expected to correlate. 
+## H5. PCA on the standardised lab values
+```{r}
+H_pca <- prcomp(H_scaled)
+summary(H_pca)$importance[, 1:5]
+round(H_pca$rotation[, 1:2], 2)
+```
+**Remark**: PCA was performed on the 21 standardised biomarkers using prcomp().
+## H6. PCA plots coloured by sex and by examination period 
+```{r}
+H_scores <- data.frame(
+  PC1 = H_pca$x[, 1],
+  PC2 = H_pca$x[, 2],
+  Sex = H_data$RIAGENDR,
+  Period = factor(H_data$RIDEXMON, labels = c("Nov–Apr", "May–Oct"))
+)
+
+p_sex <- ggplot(H_scores, aes(x = PC1, y = PC2, colour = Sex)) +
+  geom_point(alpha = 0.4, size = 1) +
+  labs(title = "A. Coloured by sex", x = "PC1 (17.6%)", y = "PC2 (16.3%)") +
+  theme_minimal()
+
+p_period <- ggplot(H_scores, aes(x = PC1, y = PC2, colour = Period)) +
+  geom_point(alpha = 0.4, size = 1) +
+  labs(title = "B. Coloured by examination period", x = "PC1 (17.6%)", y = "PC2 (16.3%)") +
+  theme_minimal()
+
+p_sex
+p_period
+ggsave(here("Figures", "fig4a_pca_sex.png"), p_sex, width = 6, height = 5)
+ggsave(here("Figures", "fig4b_pca_period.png"), p_period, width = 6, height = 5)
+```
+**Remark**: The PCA scores (PC1 en PC2) were plotted twice: colored by sex (figure 4a) and by examination period (figure 3b)
+**How to read:** Each dot is one participant, positioned only by their 21 laboratory values. Sex and examination period were not used to compute the PCA; they were only added as colours afterwards.
+- PC1 (x-axis, 17.6% of the variance) mainly reflects reproductive hormones. Further to the right means higher FSH and LH and lower AMH and estradiol: a more postmenopausal hormone profile. Further to the left means a premenopausal or male hormone profile.
+- PC2 (y-axis, 16.3% of the variance) mainly reflects metabolic and liver markers. Further down means higher ALT, GGT, triglycerides and glucose and lower HDL and SHBG: a less favourable metabolic profile. Further up means a more favorable one.
+**reasoning:** Sex is a biological factor and is expected to separate the participants; examination period is a technical factor and should not. Separation by period would indicate a batch effect
+**Result:** The right-hand cluster consisted almost entirely of women with a postmenopausal hormone profile (high FSH and LH, low AMH and estradiol). In the left-hand cluster, men were positioned lower than women, consistent with a less favourable metabolic profile. The two examination periods overlapped completely. The PCA therefore reflects biological rather than technical variation, and no batch correction was applied.
+
+# I conclusion
+- **Part 2:** The study population contains 1,125 women with obesity (401 premenopausal, 724 postmenopausal), of whom 1,012 have a measured ALT (360 premenopausal, 652 postmenopausal). Both groups are large enough for a regression model adjusted for age and BMI.
+- **Part 3:** All 20 preselected biomarkers had at most 40% missing values in the study population, so 20 features are available for multiple testing.
+- **Part 4:** [outcome still to be decided by the group; see below]
+- **Data quality:** Biologically related biomarkers correlated as expected, and the PCA showed no batch effect by examination period. The preprocessed data are therefore suitable for Parts 2–4.
