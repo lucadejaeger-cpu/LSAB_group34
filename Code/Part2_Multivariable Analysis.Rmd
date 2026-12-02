@@ -1,5 +1,20 @@
 ---
-title: "Part2_Multivariable Analysis"
+title: "Part2_Multivariable analysis: ALT and menopausal status"
 output: html_document
+date: "2026-12-02"
 ---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(tidyverse)
+library(here)
+library(broom)
+install.packages("car")
+library(car)       # vif()
+library(emmeans)   # adjusted means
+library(knitr)
+# Ontbreekt een pakket? Voer eenmalig in de console uit: 
+install.packages(c("broom", "car", "emmeans"))
+```
+
 
