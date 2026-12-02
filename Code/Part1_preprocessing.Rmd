@@ -37,7 +37,7 @@ sum(duplicated(data$SEQN))
 ```
 ## A5. Add reproductive health questionnaire (RHQ_L) + merge 2 datasets
 ```{r}
-rhq <- read_xpt("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/data/RHQ_L.xpt")
+rhq <- read_xpt(here("data", "RHQ_L.xpt"))
 dim(rhq)
 rhq <- rhq[, c("SEQN", "RHQ031", "RHD043", "RHQ305")]
 sum(duplicated(rhq$SEQN))
@@ -222,8 +222,8 @@ p_miss <- ggplot(miss_df, aes(x = reorder(variable, pct), y = pct, fill = file))
   theme_minimal() +
   theme(axis.text.y = element_text(size = 6))
 p_miss
-ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig1_missing.png",
-       p_miss, width = 8, height = 12)
+ggsave(here("Figures", "fig1_missing.png"),   # folder
+       p_miss, width = 8, height = 12)       
 ```
 **Remark**:Missing values are caused by the NHANES study design rather than occurring at random (Figure 1). Interview variables (ID, sex, age, race/ethnicity) are complete. 25.8% of the participants were interviewed but not examined (RIDEXMON missing), so all examination and laboratory variables are missing for at least this group. Further missingness is due to age-restricted questions (alcohol, education), questions asked only to women (menstrual status), no blood sample, and tests performed only in subsamples (e.g., fasting tests, pregnancy test). Because missingness is mainly structural, no imputation was performed; it is handled per analysis.
 ## D3. Descriptive statistics
@@ -305,7 +305,7 @@ p_log <- ggplot(alt_df, aes(x = value)) +
   labs(x = "Value", y = "Number of participants", title = "ALT before and after log transformation") +
   theme_minimal()
 p_log
-ggsave("/Users/lucadejaeger/Documents/2026-2027/Large_scale_analysis/LSAB_group34/Figures/fig2_log_ALT.png", p_log, width = 8, height = 4)
+ggsave(here("Figures", "fig2_log_ALT.png"), p_log, width = 8, height = 4)  
 ```
 **Remark**: ALT was log-transformed (natural log) because of its right skew and high outliers. After transformation, the distribution is approximately symmetric. The original ALT variable was kept in the dataset. Normalisation methods for omics data do not apply to these clinical laboratory measurements. No other variables were transformed in part1: the predictors in part2 (age, BMI) do not need to be normally distributed and transformation of the laboratory variables for part3 depends on the chosen test.
 # F. Save the cleaned dataset + cleaned codebook
@@ -389,7 +389,7 @@ summary(H_log[c("LBXHSCRP", "LBXSTR")])
 ```{r}
 H_scaled <- scale(H_log[H_labs])
 
-round(colMeans(H_scaled, 2)) # we calculate the mean of every column, rounded to 2 decimals. After standardising, every mean should be 0
+round(colMeans(H_scaled), 2) # we calculate the mean of every column, rounded to 2 decimals. After standardising, every mean should be 0
 round(apply(H_scaled, 2, sd), 2) # we calculate the SD of every column. After standardising, every SD should be 1.
 ```
 **Remark**: The log-transformed biomarkers were standardised (z-scores: mean 0, standard deviation 1)
