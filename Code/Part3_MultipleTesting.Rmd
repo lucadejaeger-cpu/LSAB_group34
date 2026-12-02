@@ -21,11 +21,11 @@ library(tidyverse)
 library(here)
 library(knitr)
 
-NHANES_cleaned <- readRDS(
-  here("data", "NHANES_cleaned.rds")
+NHANES_population <- readRDS(
+  here("data", "NHANES_population.rds")
 )
 
-NHANES_part3 <- NHANES_cleaned %>%
+NHANES_part3 <- NHANES_population %>%
   filter(
     RIAGENDR == "Female",
     RIDAGEYR >= 20,
