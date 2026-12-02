@@ -9,12 +9,171 @@ knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 library(tidyverse)
 library(here)
 library(broom)
-install.packages("car")
-library(car)       # vif()
-library(emmeans)   # adjusted means
 library(knitr)
-# Ontbreekt een pakket? Voer eenmalig in de console uit: 
-install.packages(c("broom", "car", "emmeans"))
 ```
 
+# 1. Research question and hypotheses
 
+Among adult women with obesity (BMI >= 30 kg/m^2), do postmenopausal women have higher serum ALT levels than premenopausal women, after adjustment for age and BMI?
+
+- Outcome: ALT (continuous, analysed as log(ALT))
+- Explanatory variable of interest: menopausal status (Pre = reference, Post)
+- Covariates: age and BMI
+- H0: no difference in ALT between post- and premenopausal women after adjustment for age and BMI
+- H1: postmenopausal women have higher ALT than premenopausal women after adjustment for age and BMI
+
+# 2. Load the study population (made in Part 1, section G)
+
+```{r load}
+pop <- readRDS(here("data", "NHANES_population.rds"))
+
+nrow(pop)                    # verwacht: 1125
+table(pop$meno_group)        # verwacht: Pre 401, Post 724
+```
+## 2.1 Variables needed for the model
+
+```{r vars}
+dat <- pop %>%
+  select(SEQN, meno_group, RIDAGEYR, BMXBMI, LBXSATSI, logALT, ALQ130) %>%
+  rename(age = RIDAGEYR, BMI = BMXBMI, ALT = LBXSATSI)
+
+# Missing values per variable
+colSums(is.na(dat))
+
+# Complete cases voor het hoofdmodel
+dat_model <- dat %>% drop_na(logALT, meno_group, age, BMI)
+nrow(dat_model)
+table(dat_model$meno_group)
+```
+# 3. Exploration
+
+```{r descr}
+dat_model %>%
+  group_by(meno_group) %>%
+  summarise(n = n(),
+            age_mean = mean(age), age_sd = sd(age),
+            BMI_mean = mean(BMI), BMI_sd = sd(BMI),
+            ALT_median = median(ALT), ALT_Q1 = quantile(ALT, .25), ALT_Q3 = quantile(ALT, .75)) %>%
+  kable(digits = 1)
+```
+
+```{r explore-plots}
+ggplot(dat_model, aes(meno_group, age)) + geom_boxplot() +
+  labs(x = NULL, y = "Age (years)", title = "Age by menopausal group")
+
+ggplot(dat_model, aes(BMI, logALT, colour = meno_group)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "BMI (kg/m^2)", y = "log(ALT)", colour = "Group")
+
+ggplot(dat_model, aes(age, logALT, colour = meno_group)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "Age (years)", y = "log(ALT)", colour = "Group")
+```
+# 4. Crude and adjusted models
+
+```{r models}
+fit_crude <- lm(logALT ~ meno_group, data = dat_model)
+fit       <- lm(logALT ~ meno_group + age + BMI, data = dat_model)
+
+summary(fit)
+```
+
+```{r results-table}
+res <- tidy(fit, conf.int = TRUE) %>%
+  mutate(ratio = exp(estimate), ratio_low = exp(conf.low), ratio_high = exp(conf.high))
+res %>% kable(digits = 4)
+
+# Crude versus adjusted effect van menopauze (ratio post/pre)
+bind_rows(
+  tidy(fit_crude, conf.int = TRUE) %>% mutate(model = "crude"),
+  tidy(fit, conf.int = TRUE)       %>% mutate(model = "adjusted (age + BMI)")
+) %>%
+  filter(term == "meno_groupPost") %>%
+  transmute(model, ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value) %>%
+  kable(digits = 4)
+
+# R^2
+summary(fit)$r.squared; summary(fit)$adj.r.squared
+```
+
+Interpretatie: `exp(coefficient)` is de verhouding van het geometrisch gemiddelde ALT (post / pre) bij gelijke leeftijd en BMI. Een ratio van 1.05 betekent ongeveer 5% hogere ALT.
+
+```{r one-sided}
+# H1 is gericht (post > pre): eenzijdige p-waarde
+t_val <- coef(summary(fit))["meno_groupPost", "t value"]
+pt(t_val, df = fit$df.residual, lower.tail = FALSE)
+```
+# 5. Assumption checks
+
+```{r assumptions}
+par(mfrow = c(2, 2)); plot(fit); par(mfrow = c(1, 1))
+# VIF (multicollineariteit): > 5 = aandachtspunt (leeftijd en menopauze hangen samen)
+X <- model.matrix(fit)[, -1]
+sapply(colnames(X), function(v) {
+  1 / (1 - summary(lm(X[, v] ~ X[, colnames(X) != v]))$r.squared)
+})
+sum(cooks.distance(fit) > 4 / nrow(dat_model))   # aantal invloedrijke punten
+```
+# 6. Sensitivity analyses
+
+```{r sensitivity}
+# (a) zonder leeftijd (leeftijd is deels de definitie van 'Post': >= 55 jaar)
+fit_noage <- lm(logALT ~ meno_group + BMI, data = dat_model)
+
+# (b) interactie menopauze x BMI
+fit_int <- lm(logALT ~ meno_group * BMI + age, data = dat_model)
+anova(fit, fit_int)
+
+# (c) extra correctie voor alcohol (ALQ130 = drinks per dag; heeft meer NA's)
+fit_alc <- lm(logALT ~ meno_group + age + BMI + ALQ130, data = dat_model)
+nobs(fit_alc)
+
+bind_rows(
+  tidy(fit,        conf.int = TRUE) %>% mutate(model = "main"),
+  tidy(fit_noage,  conf.int = TRUE) %>% mutate(model = "without age"),
+  tidy(fit_alc,    conf.int = TRUE) %>% mutate(model = "+ alcohol")
+) %>%
+  filter(term == "meno_groupPost") %>%
+  transmute(model, ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value) %>%
+  kable(digits = 4)
+```
+# 7. Figures
+
+```{r fig-adjusted}
+# Voorspelde log(ALT) per groep bij gemiddelde leeftijd en BMI, teruggerekend naar U/L
+nd <- data.frame(meno_group = factor(c("Pre", "Post"), levels = c("Pre", "Post")),
+                 age = mean(dat_model$age),
+                 BMI = mean(dat_model$BMI))
+pr <- predict(fit, newdata = nd, se.fit = TRUE)
+tcrit <- qt(0.975, df = fit$df.residual)
+em <- data.frame(meno_group = nd$meno_group,
+                 response = exp(pr$fit),
+                 lower.CL = exp(pr$fit - tcrit * pr$se.fit),
+                 upper.CL = exp(pr$fit + tcrit * pr$se.fit))
+em
+
+p_adj <- ggplot(em, aes(meno_group, response)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = lower.CL, ymax = upper.CL), width = 0.15) +
+  labs(x = NULL, y = "Adjusted ALT (U/L), 95% CI",
+       title = "ALT adjusted for age and BMI") +
+  theme_minimal(base_size = 12)
+p_adj
+# de hashtag weghalen hieronder als je de figuur wil opslaan.
+# ggsave(here("Figures", "fig3_adjusted_ALT.png"), p_adj, width = 5, height = 4)
+```
+
+```{r fig-raw}
+p_raw <- ggplot(dat_model, aes(meno_group, ALT, fill = meno_group)) +
+  geom_violin(alpha = 0.4, colour = NA) +
+  geom_boxplot(width = 0.15, outlier.shape = NA) +
+  scale_y_log10() +
+  guides(fill = "none") +
+  labs(x = NULL, y = "ALT (U/L, log scale)", title = "ALT by menopausal group") +
+  theme_minimal(base_size = 12)
+p_raw
+# de hashtag weghalen hieronder als je de figuur wil opslaan.
+# ggsave(here("Figures", "fig4_raw_ALT.png"), p_raw, width = 5, height = 4)
+```
