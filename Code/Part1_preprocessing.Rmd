@@ -257,7 +257,7 @@ ggplot(data_small, aes(x = LBXSATSI)) +
 ```{r}
 ggplot(data_small, aes(x = LBXFSH)) + 
   geom_histogram(binwidth = 2, na.rm = TRUE) + 
-  labs(x = "FSM (mIU/mL)", y = "Number of participants" , title = "Distribution of FSH")
+  labs(x = "FSH (mIU/mL)", y = "Number of participants" , title = "Distribution of FSH")
 ```
 **Remark**: FSH has a bimodal distibution: a large peak below about 10 mIU/mL and a econd, broad group between 25 and 100 mIU/mL. This pattern is consistent with the rise of FSH after menopause. In Part 2, menopausal status is defined from the reproductive health questionnaire; FSH is used in a sensitivity analysis.
 ```{r}
@@ -408,7 +408,7 @@ summary(H_pca)$importance[, 1:5]
 round(H_pca$rotation[, 1:2], 2)
 ```
 **Remark**: PCA was performed on the 21 standardised biomarkers using prcomp().
-## H6. PCA plots coloured by sex and by examination period 
+## H6. PCA plots colored by sex and by examination period 
 ```{r}
 H_scores <- data.frame(
   PC1 = H_pca$x[, 1],
