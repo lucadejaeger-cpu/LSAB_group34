@@ -318,6 +318,7 @@ write.csv(codebook_small, here("data", "NHANES_codebook_cleaned.csv"), row.names
 
 # G. Study population for Part 2-4
 ```{r}
+NHANES_cleaned <- readRDS(here("data", "NHANES_cleaned.rds"))
 ## Women
 G1_women <- NHANES_cleaned %>%
   filter(RIAGENDR == "Female")
