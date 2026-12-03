@@ -433,15 +433,83 @@ p_period
 ggsave(here("Figures", "fig4a_pca_sex.png"), p_sex, width = 6, height = 5)
 ggsave(here("Figures", "fig4b_pca_period.png"), p_period, width = 6, height = 5)
 ```
+## H7. PCA plots 
 **Remark**: The PCA scores (PC1 en PC2) were plotted twice: colored by sex (figure 4a) and by examination period (figure 3b)
 **How to read:** Each dot is one participant, positioned only by their 21 laboratory values. Sex and examination period were not used to compute the PCA; they were only added as colours afterwards.
 - PC1 (x-axis, 17.6% of the variance) mainly reflects reproductive hormones. Further to the right means higher FSH and LH and lower AMH and estradiol: a more postmenopausal hormone profile. Further to the left means a premenopausal or male hormone profile.
 - PC2 (y-axis, 16.3% of the variance) mainly reflects metabolic and liver markers. Further down means higher ALT, GGT, triglycerides and glucose and lower HDL and SHBG: a less favourable metabolic profile. Further up means a more favorable one.
 **reasoning:** Sex is a biological factor and is expected to separate the participants; examination period is a technical factor and should not. Separation by period would indicate a batch effect
 **Result:** The right-hand cluster consisted almost entirely of women with a postmenopausal hormone profile (high FSH and LH, low AMH and estradiol). In the left-hand cluster, men were positioned lower than women, consistent with a less favourable metabolic profile. The two examination periods overlapped completely. The PCA therefore reflects biological rather than technical variation, and no batch correction was applied.
+## H8. PCA plot on all the 92 variables 
+```{r}
+H8_vars <- names(H_adults)[sapply(H_adults, is.numeric)]
+H8_vars <- H8_vars[!(H8_vars %in% c("SEQN", "logALT"))]
+length(H8_vars)
 
-# I conclusion
+H8_miss <- colMeans(is.na(H_adults[H8_vars]))
+H8_vars <- H8_vars[H8_miss <= 0.40]
+length(H8_vars)
+
+H8_data <- H_adults %>%
+  select(SEQN, RIAGENDR, RIDEXMON, all_of(H8_vars)) %>%
+  drop_na()
+nrow(H8_data)
+table(H8_data$RIAGENDR)
+table(H8_data$RIDEXMON)
+
+H8_sd <- sapply(H8_data[H8_vars], sd)
+H8_vars <- H8_vars[H8_sd > 0]
+
+H8_log <- H8_data
+H8_pos <- sapply(H8_data[H8_vars], min) > 0
+H8_log[H8_vars[H8_pos]] <- log(H8_data[H8_vars[H8_pos]])
+H8_scaled <- scale(H8_log[H8_vars])
+
+H8_pca <- prcomp(H8_scaled)
+summary(H8_pca)$importance[, 1:5]
+
+H8_top1 <- sort(abs(H8_pca$rotation[, 1]), decreasing = TRUE)[1:10]
+H8_top2 <- sort(abs(H8_pca$rotation[, 2]), decreasing = TRUE)[1:10]
+round(H8_top1, 2)
+round(H8_top2, 2)
+names(H8_top1)[!(names(H8_top1) %in% H_labs)]
+names(H8_top2)[!(names(H8_top2) %in% H_labs)]
+```
+
+## H9. PCA plots of all variables, coloured by sex and by examination period
+```{r}
+H8_scores <- data.frame(
+  PC1 = H8_pca$x[, 1],
+  PC2 = H8_pca$x[, 2],
+  Sex = H8_data$RIAGENDR,
+  Period = factor(H8_data$RIDEXMON, labels = c("Nov–Apr", "May–Oct"))
+)
+
+p8_sex <- ggplot(H8_scores, aes(x = PC1, y = PC2, colour = Sex)) +
+  geom_point(alpha = 0.4, size = 1) +
+  labs(title = "A. All variables, coloured by sex", x = "PC1 (10.4%)", y = "PC2 (8.8%)") +
+  theme_minimal()
+
+p8_period <- ggplot(H8_scores, aes(x = PC1, y = PC2, colour = Period)) +
+  geom_point(alpha = 0.4, size = 1) +
+  labs(title = "B. All variables, coloured by examination period", x = "PC1 (10.4%)", y = "PC2 (8.8%)") +
+  theme_minimal()
+
+p8_sex
+p8_period
+ggsave(here("Figures", "fig5a_pca_all_sex.png"), p8_sex, width = 6, height = 5)
+ggsave(here("Figures", "fig5b_pca_all_period.png"), p8_period, width = 6, height = 5)
+```
+**Remark:** To check whether important variables were missing from the 20 Part 3 biomarkers, the PCA was repeated on all 72 numeric variables with at most 40% missing values (adults ≥ 20 years with complete data, n = 3,339; 1,566 men and 1,773 women). The scores were plotted coloured by sex (Figure 5a) and by examination period (Figure 5b). Factors (e.g., sex, ethnicity, examination period), the participant ID and logALT (a copy of ALT) were not included, and variables measured only in subsamples (> 40% missing, e.g., fasting tests) were excluded, because the PCA requires complete data for every participant.
+**How to read:** Each dot is one participant, positioned by all 72 numeric variables. Sex and examination period were not used to compute the PCA; they were only added as colours afterwards.
+
+PC1 (x-axis, 10.4% of the variance) mainly reflects sex hormones and age. Further to the right means higher AMH, estradiol, testosterone, androstenedione, DHEA-S and 17-hydroxyprogesterone, lower FSH and LH, and younger age: a hormonally active profile. Further to the left means high FSH and LH, low sex steroids and older age: a postmenopausal profile.
+PC2 (y-axis, 8.8% of the variance) mainly reflects iron status and inflammation. Further down means lower haemoglobin, haematocrit, MCV, MCH, serum iron and albumin, and higher RDW, hs-CRP, white blood cell count and globulin: a pattern consistent with iron deficiency and/or inflammation. Further up means the opposite
+**reasoning:** Sex is a biological factor and is expected to separate the participants; examination period is a technical factor and should not. Because the PCA does not use group labels, the variables driving the main variation can be identified without biasing the multiple testing in Part 3.
+**results:** PC1 separated men (right) from women (left), driven by sex hormones; the additional sex hormones not among the 20 biomarkers belong to the same hormonal domain as FSH, LH, AMH and estradiol. On PC2, men clustered at higher values, whereas women showed a wider spread towards lower values, consistent with more frequent iron deficiency in women. These patterns are biologically expected, and no unexpected clusters were observed. The two examination periods overlapped completely, so there is no batch effect and no batch correction was needed. Some variables are partly redundant (white blood cell differentials as percentages and counts, four vitamin D measures, two cholesterol measures), but none of them drove PC1 or PC2. This PCA was purely informative; the Part 3 feature set was not changed.
+
+# I. conclusion
 - **Part 2:** The study population contains 1,125 women with obesity (401 premenopausal, 724 postmenopausal), of whom 1,012 have a measured ALT (360 premenopausal, 652 postmenopausal). Both groups are large enough for a regression model adjusted for age and BMI.
 - **Part 3:** All 20 preselected biomarkers had at most 40% missing values in the study population, so 20 features are available for multiple testing.
 - **Part 4:** [outcome still to be decided by the group; see below]
-- **Data quality:** Biologically related biomarkers correlated as expected, and the PCA showed no batch effect by examination period. The preprocessed data are therefore suitable for Parts 2–4.
+- **Data quality:** Biologically related biomarkers correlated as expected. Both PCAs (on the 21 biomarkers and on all 72 numeric variables) reflected expected biological variation (sex hormones, iron status and inflammation) and showed no batch effect by examination period, so no batch correction was applied. The preprocessed data are therefore suitable for Parts 2–4.
