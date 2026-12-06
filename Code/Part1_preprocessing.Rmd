@@ -354,6 +354,7 @@ sum(is.na(NHANES_population$LBXSATSI))
 ## Save for parts 2,3 and 4
 saveRDS(NHANES_population,
         here("data", "NHANES_population.rds"))
+write.csv(NHANES_population, here("data", "NHANES_population.csv"), row.names = FALSE)
 ```
 
 ## H. Quality control
