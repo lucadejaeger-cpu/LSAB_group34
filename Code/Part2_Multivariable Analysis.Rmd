@@ -1,5 +1,5 @@
 ---
-title: "Part2_Multivariable analysis: ALT and menopausal status"
+title: "Part2 - Multivariable analysis: ALT and menopausal status"
 output: html_document
 date: "2026-12-02"
 ---
@@ -25,11 +25,38 @@ Among adult women with obesity (BMI >= 30 kg/m^2), do postmenopausal women have 
 # 2. Load the study population (made in Part 1, section G)
 
 ```{r load}
-pop <- readRDS(here("data", "NHANES_population.rds"))
+pop_old <- readRDS(here("data", "NHANES_population.rds"))
+table(pop_old$meno_group)    # oude indeling (met leeftijd >= 55): Pre 401, Post 724
 
-nrow(pop)                    # verwacht: 1125
-table(pop$meno_group)        # verwacht: Pre 401, Post 724
+# NIEUWE indeling: alleen op basis van de vragenlijst (RHQ_L), zonder leeftijdscriterium
+#  Pre  = heeft regelmatige menstruatie in de afgelopen 12 maanden (RHQ031 = Yes)
+#  Post = geen regelmatige menstruatie (RHQ031 = No) EN reden = menopauze (RHD043)
+#         OF beide eierstokken verwijderd (RHQ305 = Yes; chirurgische menopauze)
+pop <- pop_old %>%
+  mutate(
+    meno_group = case_when(
+      RHQ031 == "Yes" ~ "Pre",
+      RHQ031 == "No" & (RHD043 == "Menopause" | RHQ305 == "Yes") ~ "Post",
+      TRUE ~ NA_character_
+    ),
+    meno_group = factor(meno_group, levels = c("Pre", "Post"))
+  ) %>%
+  filter(!is.na(meno_group))
+
+nrow(pop)
+table(pop$meno_group)
+
+# Wie valt weg t.o.v. de oude indeling? (voor de Methods/limitations)
+pop_old %>%
+  filter(!(SEQN %in% pop$SEQN)) %>%
+  count(RHQ031, RHD043, RHQ305, name = "n_excluded")
 ```
+
+> **Interpretation:** With the questionnaire-only definition the study population is 1012 women (401 Pre, 611 Post). 113 women of the old Post group are dropped (81 hysterectomy, 30 other reason, 2 unknown) because their menopausal status cannot be derived from their answers.
+
+
+> De oude indeling gebruikte leeftijd >= 55 als criterium voor "Post". Hier is dat weggelaten: alleen vrouwen die zelf aangeven dat hun menstruatie gestopt is door de menopauze (of beide eierstokken hebben laten verwijderen) tellen als postmenopauzaal. Vrouwen die stopten door een hysterectomie of een andere reden worden niet ingedeeld.
+
 ## 2.1 Variables needed for the model
 
 ```{r vars}
@@ -44,7 +71,14 @@ colSums(is.na(dat))
 dat_model <- dat %>% drop_na(logALT, meno_group, age, BMI)
 nrow(dat_model)
 table(dat_model$meno_group)
+
+# Ontbreekt ALT vaker in een van de groepen?
+table(meno_group = dat$meno_group, ALT_missing = is.na(dat$ALT))
 ```
+
+> **Interpretation:** Only ALT (and a few ALQ130 values) are missing. ALT is missing for 41 Pre and 60 Post women (about 10% in both groups), so missingness does not seem related to group. We therefore use complete cases: n = 911 (360 Pre, 551 Post).
+
+
 # 3. Exploration
 
 ```{r descr}
@@ -56,6 +90,9 @@ dat_model %>%
             ALT_median = median(ALT), ALT_Q1 = quantile(ALT, .25), ALT_Q3 = quantile(ALT, .75)) %>%
   kable(digits = 1)
 ```
+
+> **Interpretation:** The groups differ mainly in age: Post women are on average 28 years older (65.3 vs 37.0 years). BMI is slightly lower in Post (36.4 vs 38.2) and median ALT slightly higher (18 vs 16 U/L). Because age differs so much, age is the key confounder to adjust for.
+
 
 ```{r explore-plots}
 ggplot(dat_model, aes(meno_group, age)) + geom_boxplot() +
@@ -71,6 +108,10 @@ ggplot(dat_model, aes(age, logALT, colour = meno_group)) +
   geom_smooth(method = "lm", se = FALSE) +
   labs(x = "Age (years)", y = "log(ALT)", colour = "Group")
 ```
+
+> **Interpretation:** (1) The boxplot shows that the middle 50% of Pre (about 31-43 years) and Post (about 60-71 years) women do not overlap at all; only the tails overlap (roughly 45-59 years), and only a few women lie outside that range in the other group (the dots). (2) ALT versus BMI: the lines are almost flat, so BMI barely relates to ALT within this BMI >= 30 population. (3) ALT versus age: ALT is flat with age in Pre but decreases in Post, a first hint that the age effect differs between groups (tested in section 6.1).
+
+
 # 4. Crude and adjusted models
 
 ```{r models}
@@ -79,6 +120,9 @@ fit       <- lm(logALT ~ meno_group + age + BMI, data = dat_model)
 
 summary(fit)
 ```
+
+> **Interpretation:** On the log scale, Post women have +0.27 higher log(ALT) than Pre (p < 0.001), after adjusting for age and BMI. Age has a negative effect (-0.0068 per year, p < 0.001); BMI has no effect (p = 0.62). The model explains only 1.9% of the variance (R^2).
+
 
 ```{r results-table}
 res <- tidy(fit, conf.int = TRUE) %>%
@@ -98,6 +142,9 @@ bind_rows(
 summary(fit)$r.squared; summary(fit)$adj.r.squared
 ```
 
+> **Interpretation:** exp(coefficient) gives ratios of geometric mean ALT. The crude ratio Post/Pre is 1.08 (p = 0.027), the adjusted ratio is 1.31 (95% CI 1.15-1.49, p < 0.001). Adjustment makes the effect larger because ALT decreases with age while the Post group is much older (negative confounding). Per year of age, ALT is about 0.7% lower.
+
+
 Interpretatie: `exp(coefficient)` is de verhouding van het geometrisch gemiddelde ALT (post / pre) bij gelijke leeftijd en BMI. Een ratio van 1.05 betekent ongeveer 5% hogere ALT.
 
 ```{r one-sided}
@@ -105,6 +152,10 @@ Interpretatie: `exp(coefficient)` is de verhouding van het geometrisch gemiddeld
 t_val <- coef(summary(fit))["meno_groupPost", "t value"]
 pt(t_val, df = fit$df.residual, lower.tail = FALSE)
 ```
+
+> **Interpretation:** H1 is directional (Post > Pre), so the one-sided p-value is half of the two-sided one (p = 2e-05). The direction agrees with H1, so H0 is rejected in this model.
+
+
 # 5. Assumption checks
 
 ```{r assumptions}
@@ -116,10 +167,14 @@ sapply(colnames(X), function(v) {
 })
 sum(cooks.distance(fit) > 4 / nrow(dat_model))   # aantal invloedrijke punten
 ```
+
+> **Interpretation:** The residuals-vs-fitted and scale-location plots show no pattern or funnel shape (linearity and constant variance are acceptable). The Q-Q plot shows a heavier right tail (a few very high ALT values). VIF is 3.8 for menopause and age (below 5, but the two are related) and 1.02 for BMI. 52 observations exceed Cook's 4/n but none combine high leverage with a large residual. With n = 911 the model is usable.
+
+
 # 6. Sensitivity analyses
 
 ```{r sensitivity}
-# (a) zonder leeftijd (leeftijd is deels de definitie van 'Post': >= 55 jaar)
+# (a) zonder leeftijd
 fit_noage <- lm(logALT ~ meno_group + BMI, data = dat_model)
 
 # (b) interactie menopauze x BMI
@@ -130,15 +185,177 @@ anova(fit, fit_int)
 fit_alc <- lm(logALT ~ meno_group + age + BMI + ALQ130, data = dat_model)
 nobs(fit_alc)
 
+# (d) oude definitie (inclusief leeftijd >= 55 en vrouwen met hysterectomie/other)
+dat_old <- pop_old %>%
+  transmute(meno_group, age = RIDAGEYR, BMI = BMXBMI, logALT) %>%
+  drop_na()
+fit_old <- lm(logALT ~ meno_group + age + BMI, data = dat_old)
+table(dat_old$meno_group)
+
 bind_rows(
-  tidy(fit,        conf.int = TRUE) %>% mutate(model = "main"),
+  tidy(fit,        conf.int = TRUE) %>% mutate(model = "main (questionnaire only)"),
   tidy(fit_noage,  conf.int = TRUE) %>% mutate(model = "without age"),
-  tidy(fit_alc,    conf.int = TRUE) %>% mutate(model = "+ alcohol")
+  tidy(fit_alc,    conf.int = TRUE) %>% mutate(model = "+ alcohol"),
+  tidy(fit_old,    conf.int = TRUE) %>% mutate(model = "old definition (age >= 55 included)")
 ) %>%
   filter(term == "meno_groupPost") %>%
   transmute(model, ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value) %>%
   kable(digits = 4)
 ```
+
+> **Interpretation:** The effect is stable when adding alcohol (1.31) and when using the old age >= 55 definition (1.31). Without age in the model the ratio drops to 1.08, which shows how crucial the age adjustment is. The menopause x BMI interaction is not significant (p = 0.33): no evidence that the effect depends on BMI.
+
+
+## 6.1 Does the age slope differ between groups? (suggested by the age plot)
+
+```{r age-interaction}
+# (e) interactie leeftijd x menopauze
+fit_age_int <- lm(logALT ~ meno_group * age + BMI, data = dat_model)
+anova(fit, fit_age_int)
+tidy(fit_age_int, conf.int = TRUE) %>% kable(digits = 4)
+
+# (f) alleen leeftijden waar beide groepen goed vertegenwoordigd zijn (45-60 jaar)
+dat_overlap <- dat_model %>% filter(age >= 45, age <= 60)
+table(dat_overlap$meno_group)
+fit_overlap <- lm(logALT ~ meno_group + age + BMI, data = dat_overlap)
+
+# (g) zonder vrouwen met beide eierstokken verwijderd (chirurgische menopauze)
+ids_nosurg <- pop %>% filter(RHQ305 != "Yes" | is.na(RHQ305)) %>% pull(SEQN)
+fit_nosurg <- lm(logALT ~ meno_group + age + BMI, data = filter(dat_model, SEQN %in% ids_nosurg))
+
+bind_rows(
+  tidy(fit,         conf.int = TRUE) %>% mutate(model = "main"),
+  tidy(fit_overlap, conf.int = TRUE) %>% mutate(model = "age 45-60 only"),
+  tidy(fit_nosurg,  conf.int = TRUE) %>% mutate(model = "without oophorectomy")
+) %>%
+  filter(term == "meno_groupPost") %>%
+  transmute(model, ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value) %>%
+  kable(digits = 4)
+nobs(fit_overlap); nobs(fit_nosurg)
+```
+
+> **Interpretation:** The age x menopause interaction is highly significant (p = 4e-05): the age slope differs between groups (Pre flat, Post about -1.4% per year). Restricting to ages 45-60 (n = 230) the ratio shrinks to 1.16 and is no longer significant. Excluding women with oophorectomy barely changes the result (1.29), so surgical menopause does not explain the main finding.
+
+
+## 6.2 Age-specific menopause effects (interaction model)
+
+```{r age-specific}
+# Ratio Post/Pre bij verschillende leeftijden, uit het interactiemodel
+b  <- coef(fit_age_int)
+V  <- vcov(fit_age_int)
+dfr <- fit_age_int$df.residual
+# Alleen leeftijden waar beide groepen voldoende vrouwen hebben (zie tabel hieronder: 46-55 jaar).
+# Waarden buiten dit bereik (<= 45 of > 55) zijn extrapolaties en worden niet gerapporteerd.
+ages <- c(45, 50, 55)   # model-based (lineaire leeftijd per groep); controleer met sectie 6.3
+
+eff <- map_dfr(ages, function(a) {
+  L <- setNames(rep(0, length(b)), names(b))
+  L["meno_groupPost"] <- 1
+  L["meno_groupPost:age"] <- a
+  est <- sum(L * b)
+  se  <- sqrt(as.numeric(t(L) %*% V %*% L))
+  tibble(age = a,
+         ratio = exp(est),
+         low   = exp(est - qt(0.975, dfr) * se),
+         high  = exp(est + qt(0.975, dfr) * se),
+         p.value = 2 * pt(-abs(est / se), dfr))
+})
+kable(eff, digits = 4)
+
+# Controle: alleen de leeftijdsband met echte overlap (45-55 jaar)
+dat_45_55 <- dat_model %>% filter(age >= 45, age <= 55)
+table(dat_45_55$meno_group)
+fit_45_55 <- lm(logALT ~ meno_group + age + BMI, data = dat_45_55)
+tidy(fit_45_55, conf.int = TRUE) %>%
+  filter(term == "meno_groupPost") %>%
+  transmute(ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value) %>%
+  kable(digits = 4)
+
+# Hoeveel vrouwen per groep zitten er rond die leeftijden? (let op: Pre > 55 jaar is zeldzaam)
+dat_model %>% mutate(age_band = cut(age, c(19, 35, 45, 55, 65, 80))) %>%
+  count(age_band, meno_group) %>% pivot_wider(names_from = meno_group, values_from = n, values_fill = 0)
+```
+
+> **Interpretation:** According to the linear interaction model the ratio Post/Pre decreases with age: 1.40 (45 y), 1.29 (50 y), 1.19 (55 y). We only report 45-55 years because there both groups are well represented (64 Pre, 59 Post); outside this band one group is nearly absent (5 Post <= 45 years, 2 Pre > 55 years). A direct comparison of women aged 45-55 years gives a ratio of 1.00 (0.81-1.25), which does not match the model-based ratios. This suggests that the linear age assumption is too simple.
+
+
+```{r fig-interaction}
+# Voorspelde ALT per leeftijd en groep (bij gemiddelde BMI), alleen binnen het geobserveerde bereik
+bmi_m <- mean(dat_model$BMI)
+grid <- dat_model %>%
+  group_by(meno_group) %>%
+  summarise(lo = quantile(age, 0.01), hi = quantile(age, 0.99), .groups = "drop") %>%
+  mutate(age = map2(lo, hi, ~ seq(.x, .y, length.out = 50))) %>%
+  unnest(age) %>%
+  mutate(BMI = bmi_m)
+
+pr <- predict(fit_age_int, newdata = grid, se.fit = TRUE)
+tc <- qt(0.975, fit_age_int$df.residual)
+grid <- grid %>%
+  mutate(fit = exp(pr$fit), lwr = exp(pr$fit - tc * pr$se.fit), upr = exp(pr$fit + tc * pr$se.fit))
+
+p_int <- ggplot(grid, aes(age, fit, colour = meno_group, fill = meno_group)) +
+  geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.2, colour = NA) +
+  geom_line(linewidth = 1) +
+  labs(x = "Age (years)", y = "Predicted ALT (U/L), 95% CI",
+       colour = "Group", fill = "Group",
+       title = "Predicted ALT by age and menopausal status") +
+  theme_minimal(base_size = 12)
+p_int
+# ggsave(here("Figures", "fig5_age_interaction.png"), p_int, width = 6, height = 4)
+```
+
+> **Interpretation:** Predicted ALT (linear interaction model) by age, drawn only within the observed age range of each group. Pre is about flat, Post declines with age, and Post lies above Pre at younger ages with the difference shrinking towards 55 years. This figure shows the age-dependence of the effect, but it assumes straight lines (see 6.3).
+
+
+## 6.3 Is the age effect linear? (flexible age curve)
+
+```{r spline}
+library(splines)
+
+# Vloeiende leeftijdscurve per groep (loess), zonder rechte-lijn-aanname
+ggplot(dat_model, aes(age, logALT, colour = meno_group, fill = meno_group)) +
+  geom_point(alpha = 0.25) +
+  geom_smooth(method = "loess", se = TRUE, alpha = 0.2) +
+  labs(x = "Age (years)", y = "log(ALT)", colour = "Group", fill = "Group")
+
+# Additief model met flexibele (natural spline) leeftijdscurve
+fit_spline <- lm(logALT ~ meno_group + ns(age, df = 3) + BMI, data = dat_model)
+anova(fit, fit_spline)          # is niet-lineariteit in leeftijd nodig?
+
+# Menopause-effect uit het splinemodel
+tidy(fit_spline, conf.int = TRUE) %>%
+  filter(term == "meno_groupPost") %>%
+  transmute(ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value) %>%
+  kable(digits = 4)
+
+# Spline + interactie met menopause: verschilt de curve per groep nog?
+fit_spline_int <- lm(logALT ~ meno_group * ns(age, df = 3) + BMI, data = dat_model)
+anova(fit_spline, fit_spline_int)
+```
+
+> **Interpretation:** The smoothed curves (loess) show that the age effect is not linear: in Post, ALT drops steeply until about 55 years and more slowly afterwards; in Pre it is flat until about 50 years and seems to rise afterwards (very wide band, only a few women above 55). The curves cross at about 55 years. A spline model fits better than a straight line (p = 0.0045) and gives a menopause ratio of 1.39 (1.18-1.65). The spline x menopause interaction is significant (p = 0.0014), so the difference between groups changes with age and a single ratio is not a good summary.
+
+
+## 6.4 Summary of all estimates (for the report)
+
+```{r summary-table}
+get_ratio <- function(m, label, n) {
+  tidy(m, conf.int = TRUE) %>% filter(term == "meno_groupPost") %>%
+    transmute(model = label, n = n, ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value)
+}
+bind_rows(
+  get_ratio(fit_crude,   "crude",                          nobs(fit_crude)),
+  get_ratio(fit,         "adjusted: age + BMI (linear)",   nobs(fit)),
+  get_ratio(fit_spline,  "adjusted: spline(age) + BMI",    nobs(fit_spline)),
+  get_ratio(fit_overlap, "age 45-60 only",                 nobs(fit_overlap)),
+  get_ratio(fit_45_55,   "age 45-55 only",                 nobs(fit_45_55))
+) %>% kable(digits = 4)
+```
+
+> **Interpretation:** The more comparable the groups become (restricting to similar ages), the smaller the ratio: 1.31 / 1.39 (all women) -> 1.16 (45-60 y) -> 1.00 (45-55 y). The association found in the full model is therefore fragile and depends on how age is modelled.
+
+
 # 7. Figures
 
 ```{r fig-adjusted}
@@ -161,9 +378,11 @@ p_adj <- ggplot(em, aes(meno_group, response)) +
        title = "ALT adjusted for age and BMI") +
   theme_minimal(base_size = 12)
 p_adj
-# de hashtag weghalen hieronder als je de figuur wil opslaan.
 # ggsave(here("Figures", "fig3_adjusted_ALT.png"), p_adj, width = 5, height = 4)
 ```
+
+> **Interpretation:** Adjusted mean ALT (at mean age of about 54 years and mean BMI of 37) is 15.2 U/L for Pre and 19.9 U/L for Post, with non-overlapping 95% confidence intervals. Caution: this assumes the same age slope in both groups, which the interaction analysis showed is not true, so use this as an average effect only.
+
 
 ```{r fig-raw}
 p_raw <- ggplot(dat_model, aes(meno_group, ALT, fill = meno_group)) +
@@ -174,6 +393,19 @@ p_raw <- ggplot(dat_model, aes(meno_group, ALT, fill = meno_group)) +
   labs(x = NULL, y = "ALT (U/L, log scale)", title = "ALT by menopausal group") +
   theme_minimal(base_size = 12)
 p_raw
-# de hashtag weghalen hieronder als je de figuur wil opslaan.
 # ggsave(here("Figures", "fig4_raw_ALT.png"), p_raw, width = 5, height = 4)
 ```
+
+> **Interpretation:** Raw ALT (log scale) is right-skewed in both groups (reason for the log transformation). The medians differ little (16 vs 18 U/L) and the distributions overlap strongly, which agrees with the low R^2: menopausal status explains little of the variation in ALT between women.
+
+
+# 8. Interpretation
+
+- **Main model:** after adjustment for age and BMI (linear), postmenopausal women had a 31% higher geometric mean ALT than premenopausal women (ratio 1.31, 95% CI 1.15-1.49, p < 0.0001). The crude ratio was only 1.08 (1.01-1.15, p = 0.027). The difference arises because ALT decreases with age (ratio 0.993 per year, p = 0.0006) and the Post group is about 28 years older (65.3 vs 37.0 years).
+- **Age strongly overlaps with menopausal status:** both groups are only well represented between 46 and 55 years (64 Pre, 59 Post); only 5 Post women are <= 45 years and only 2 Pre women are > 55 years. The adjusted ratio therefore depends heavily on how age is modelled (linear, common slope) in ranges where one group is missing.
+- **Direct comparison in the overlap:** in women aged 45-55 years (n = 132: 72 Pre, 60 Post) the ratio was 1.00 (95% CI 0.81-1.25, p = 0.97); for 45-60 years (n = 230) it was 1.16 (0.94-1.43, p = 0.17). So in women of comparable age no difference in ALT was detected, although the confidence intervals do not exclude a moderate difference (power is limited).
+- **Interaction:** the age x menopause interaction was significant (p = 4.2e-05): ALT was flat with age in Pre women but decreased in Post women (about -1.4% per year). The ratios implied by this linear interaction model at 45, 50 and 55 years (1.40, 1.29, 1.19) were not reproduced in the direct comparison above, which suggests that the age effect is not linear. The interaction is exploratory (found after inspecting the data). With a flexible age curve (natural spline, 3 df, section 6.3) the age effect was clearly non-linear (F-test against the linear model p = 0.0045) and the additive menopause ratio was 1.39 (95% CI 1.18-1.65, p = 1e-04). However, the age curves differed between groups (spline interaction p = 0.0014): ALT in Post women decreased steeply until about 55 years and more slowly afterwards, whereas in Pre women it was flat until about 50 years and seemed to increase afterwards, with the curves crossing at about 55 years. A single common ratio is therefore not an adequate summary. Both ends of the age range rest on very few women (5 Post women <= 45 years; 2 Pre women > 55 years; wide confidence bands).
+- **BMI and model fit:** BMI was not associated with ALT (ratio 1.001, p = 0.62; menopause x BMI interaction p = 0.33), probably because the range is restricted to BMI >= 30. R^2 was 0.019, so these variables explain very little variation in ALT.
+- **Assumptions and sensitivity:** residuals show no pattern and constant spread; the Q-Q plot shows a heavier right tail; 52 observations exceed 4/n Cook's distance but none combine high leverage with a large residual. VIF was 3.8 for menopause and age. The main ratio was unchanged after adding alcohol (1.31), using the age >= 55 definition (1.31) or excluding women with bilateral oophorectomy (1.29, n = 755).
+- **Conclusion:** the pre-specified age-adjusted model supports H1 (ratio 1.31; 1.39 with a flexible age curve), but the evidence is fragile: the association depends on age (interaction p < 0.01 in the linear and the spline model), no difference was found in directly age-comparable women (45-55 years: ratio 1.00), and the largest differences occur at ages where one group is nearly absent. We consider this suggestive and hypothesis-generating (possibly higher ALT in women with early menopause) and not proof of a general effect of menopause on ALT.
+- **Limitations:** very little age overlap between groups; menopausal status self-reported; 113 women with hysterectomy/other reason excluded because status is unknown; 101 women (about 10%, equal in both groups) had no ALT; no NHANES survey weights; cross-sectional design (no causality); unmeasured confounders (medication, hormone therapy, liver disease, alcohol).
