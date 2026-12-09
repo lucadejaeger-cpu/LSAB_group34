@@ -332,18 +332,19 @@ G3_obese <- G2_adults %>%
   filter(BMXBMI >=30)
 nrow(G3_obese)
 ## Pre- or postmenopausal group
-G4_meno <- G3_obese %>%                           
+G4_meno <- G3_obese %>%
   mutate(
-    meno_group = case_when(                      
-      RHQ031 == "Yes" ~ "Pre",                    
-      RHQ031 == "No" &                            
-        (RHD043 == "Menopause" |                  
-         RHQ305 == "Yes" |                        
-         RIDAGEYR >= 55) ~ "Post",                
-      TRUE ~ NA_character_                       
+    meno_group = case_when(
+      RHQ031 == "Yes" ~ "Pre",
+      RHQ031 == "No" &
+        (RHD043 == "Menopause" |
+         RHQ305 == "Yes") ~ "Post",
+      TRUE ~ NA_character_
     ),
-    meno_group = factor(meno_group,
-                        levels = c("Pre", "Post")) 
+    meno_group = factor(
+      meno_group,
+      levels = c("Pre", "Post")
+    )
   ) %>%
   filter(!is.na(meno_group))                      
 nrow(G4_meno)       
@@ -356,6 +357,7 @@ saveRDS(NHANES_population,
         here("data", "NHANES_population.rds"))
 write.csv(NHANES_population, here("data", "NHANES_population.csv"), row.names = FALSE)
 ```
+**Remark:** The study population was selected step by step: of 6,358 women, 4,321 were aged ≥ 20 years and 1,429 had a BMI ≥ 30 kg/m². Menopausal status was defined from the reproductive health questionnaire only: premenopausal = regular periods in the past 12 months (RHQ031); postmenopausal = no regular periods because of menopause (RHD043) or bilateral oophorectomy (RHQ305). Women with unknown status (e.g. hysterectomy without bilateral oophorectomy, other reasons or missing answers; n = 417) were excluded, leaving 1,012 women (401 premenopausal, 611 postmenopausal). ALT was missing for 101 women; missing laboratory values were not removed here and are handled within each part.
 
 ## H. Quality control
 ## H1. Only including adults with complete lab values 
@@ -510,7 +512,7 @@ PC2 (y-axis, 8.8% of the variance) mainly reflects iron status and inflammation.
 **results:** PC1 separated men (right) from women (left), driven by sex hormones; the additional sex hormones not among the 20 biomarkers belong to the same hormonal domain as FSH, LH, AMH and estradiol. On PC2, men clustered at higher values, whereas women showed a wider spread towards lower values, consistent with more frequent iron deficiency in women. These patterns are biologically expected, and no unexpected clusters were observed. The two examination periods overlapped completely, so there is no batch effect and no batch correction was needed. Some variables are partly redundant (white blood cell differentials as percentages and counts, four vitamin D measures, two cholesterol measures), but none of them drove PC1 or PC2. This PCA was purely informative; the Part 3 feature set was not changed.
 
 # I. conclusion
-- **Part 2:** The study population contains 1,125 women with obesity (401 premenopausal, 724 postmenopausal), of whom 1,012 have a measured ALT (360 premenopausal, 652 postmenopausal). Both groups are large enough for a regression model adjusted for age and BMI.
+- **Part 2:** The study population contains 1,012 women with obesity (401 premenopausal, 611 postmenopausal), of whom 911 have a measured ALT (360 premenopausal, 551 postmenopausal). Both groups are large enough for a regression model adjusted for age and BMI. Postmenopausal women are considerably older than premenopausal women, so age must be taken into account in all comparisons between the groups.
 - **Part 3:** All 20 preselected biomarkers had at most 40% missing values in the study population, so 20 features are available for multiple testing.
-- **Part 4:** [outcome still to be decided by the group; see below]
+- **Part 4:** Insulin resistance (HOMA-IR ≥ 2.5) is predicted from routine clinical and laboratory features in the women with fasting insulin and glucose and without diabetes (HbA1c < 6.5%). Fasting insulin and glucose are not used as features, because they define the outcome. Because fasting measurements were only available in a subsample, this analysis includes fewer women than Parts 2 and 3.
 - **Data quality:** Biologically related biomarkers correlated as expected. Both PCAs (on the 21 biomarkers and on all 72 numeric variables) reflected expected biological variation (sex hormones, iron status and inflammation) and showed no batch effect by examination period, so no batch correction was applied. The preprocessed data are therefore suitable for Parts 2–4.
