@@ -25,37 +25,11 @@ Among adult women with obesity (BMI >= 30 kg/m^2), do postmenopausal women have 
 # 2. Load the study population (made in Part 1, section G)
 
 ```{r load}
-pop_old <- readRDS(here("data", "NHANES_population.rds"))
-table(pop_old$meno_group)    # oude indeling (met leeftijd >= 55): Pre 401, Post 724
-
-# NIEUWE indeling: alleen op basis van de vragenlijst (RHQ_L), zonder leeftijdscriterium
-#  Pre  = heeft regelmatige menstruatie in de afgelopen 12 maanden (RHQ031 = Yes)
-#  Post = geen regelmatige menstruatie (RHQ031 = No) EN reden = menopauze (RHD043)
-#         OF beide eierstokken verwijderd (RHQ305 = Yes; chirurgische menopauze)
-pop <- pop_old %>%
-  mutate(
-    meno_group = case_when(
-      RHQ031 == "Yes" ~ "Pre",
-      RHQ031 == "No" & (RHD043 == "Menopause" | RHQ305 == "Yes") ~ "Post",
-      TRUE ~ NA_character_
-    ),
-    meno_group = factor(meno_group, levels = c("Pre", "Post"))
-  ) %>%
-  filter(!is.na(meno_group))
-
-nrow(pop)
-table(pop$meno_group)
-
-# Wie valt weg t.o.v. de oude indeling? (voor de Methods/limitations)
-pop_old %>%
-  filter(!(SEQN %in% pop$SEQN)) %>%
-  count(RHQ031, RHD043, RHQ305, name = "n_excluded")
+pop <- readRDS(here("data", "NHANES_population.rds"))
+table(pop_old$meno_group) 
 ```
 
 > **Interpretation:** With the questionnaire-only definition the study population is 1012 women (401 Pre, 611 Post). 113 women of the old Post group are dropped (81 hysterectomy, 30 other reason, 2 unknown) because their menopausal status cannot be derived from their answers.
-
-
-> De oude indeling gebruikte leeftijd >= 55 als criterium voor "Post". Hier is dat weggelaten: alleen vrouwen die zelf aangeven dat hun menstruatie gestopt is door de menopauze (of beide eierstokken hebben laten verwijderen) tellen als postmenopauzaal. Vrouwen die stopten door een hysterectomie of een andere reden worden niet ingedeeld.
 
 ## 2.1 Variables needed for the model
 
