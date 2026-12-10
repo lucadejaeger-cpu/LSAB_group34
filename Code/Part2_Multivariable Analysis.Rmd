@@ -359,7 +359,7 @@ p_raw <- ggplot(dat_model, aes(meno_group, ALT, fill = meno_group)) +
   labs(x = NULL, y = "ALT (U/L, log scale)", title = "ALT by menopausal group") +
   theme_minimal(base_size = 12)
 p_raw
-# ggsave(here("Figures", "fig4_raw_ALT.png"), p_raw, width = 5, height = 4)
+ggsave(here("Figures", "fig4_raw_ALT.png"), p_raw, width = 5, height = 4)
 ```
 
 > **Interpretation:** Raw ALT (log scale) is right-skewed in both groups (reason for the log transformation). The medians differ little (16 vs 18 U/L) and the distributions overlap strongly, which agrees with the low R^2: menopausal status explains little of the variation in ALT between women.
