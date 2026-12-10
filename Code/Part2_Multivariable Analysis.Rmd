@@ -26,7 +26,7 @@ Among adult women with obesity (BMI >= 30 kg/m^2), do postmenopausal women have 
 
 ```{r load}
 pop <- readRDS(here("data", "NHANES_population.rds"))
-table(pop_old$meno_group) 
+table(pop$meno_group) 
 ```
 
 > **Interpretation:** With the questionnaire-only definition the study population is 1012 women (401 Pre, 611 Post). 113 women of the old Post group are dropped (81 hysterectomy, 30 other reason, 2 unknown) because their menopausal status cannot be derived from their answers.
@@ -159,25 +159,17 @@ anova(fit, fit_int)
 fit_alc <- lm(logALT ~ meno_group + age + BMI + ALQ130, data = dat_model)
 nobs(fit_alc)
 
-# (d) oude definitie (inclusief leeftijd >= 55 en vrouwen met hysterectomie/other)
-dat_old <- pop_old %>%
-  transmute(meno_group, age = RIDAGEYR, BMI = BMXBMI, logALT) %>%
-  drop_na()
-fit_old <- lm(logALT ~ meno_group + age + BMI, data = dat_old)
-table(dat_old$meno_group)
-
 bind_rows(
-  tidy(fit,        conf.int = TRUE) %>% mutate(model = "main (questionnaire only)"),
+  tidy(fit,        conf.int = TRUE) %>% mutate(model = "main"),
   tidy(fit_noage,  conf.int = TRUE) %>% mutate(model = "without age"),
-  tidy(fit_alc,    conf.int = TRUE) %>% mutate(model = "+ alcohol"),
-  tidy(fit_old,    conf.int = TRUE) %>% mutate(model = "old definition (age >= 55 included)")
+  tidy(fit_alc,    conf.int = TRUE) %>% mutate(model = "+ alcohol")
 ) %>%
   filter(term == "meno_groupPost") %>%
   transmute(model, ratio = exp(estimate), low = exp(conf.low), high = exp(conf.high), p.value) %>%
   kable(digits = 4)
 ```
 
-> **Interpretation:** The effect is stable when adding alcohol (1.31) and when using the old age >= 55 definition (1.31). Without age in the model the ratio drops to 1.08, which shows how crucial the age adjustment is. The menopause x BMI interaction is not significant (p = 0.33): no evidence that the effect depends on BMI.
+> **Interpretation:** The effect is stable when adding alcohol (1.31). Without age in the model the ratio drops to 1.08, which shows how crucial the age adjustment is. The menopause x BMI interaction is not significant (p = 0.33): no evidence that the effect depends on BMI.
 
 
 ## 6.1 Does the age slope differ between groups? (suggested by the age plot)
