@@ -16,59 +16,20 @@ The aim of this analysis is to investigate whether biomarker levels differ betwe
 
 We include adult women aged 20 years or older with a BMI of at least 30. The main contrast of interest is **postmenopausal (Post) versus premenopausal (Pre)** women.
 
-We use the same menopause classification as in Part 2. Premenopausal women are the reference group.
+We use the same menopause classification as in Part 1 and 2. Premenopausal women are the reference group.
 
 ```{r load-and-cohort}
 library(tidyverse)
 library(here)
 library(knitr)
 
-NHANES_population <- readRDS(
-  here("data", "NHANES_population.rds")
-)
+NHANES_part3 <- readRDS(here("data", "NHANES_population.rds"))
 
-NHANES_part3 <- NHANES_population %>%
-  filter(
-    RIAGENDR == "Female",
-    RIDAGEYR >= 20,
-    BMXBMI >= 30
-  ) %>%
-  mutate(
-    meno_group = case_when(
-      RHQ031 == "Yes" &
-        (
-          is.na(RHD043) |
-          !str_detect(
-            coalesce(RHD043, ""),
-            regex("pregnan|breastfeed", ignore_case = TRUE)
-          )
-        ) ~ "Pre",
-
-      RHQ031 == "No" &
-        (
-          RHD043 == "Menopause" |
-          RHQ305 == "Yes" |
-          RIDAGEYR >= 55
-        ) ~ "Post",
-
-      TRUE ~ NA_character_
-    ),
-    meno_group = factor(
-      meno_group,
-      levels = c("Pre", "Post")
-    )
-  ) %>%
-  filter(!is.na(meno_group))
-
-# Number of participants per group
-NHANES_part3 %>%
-  count(meno_group)
-
-# Total number of participants
+NHANES_part3 %>% count(meno_group)
 nrow(NHANES_part3)
 ```
 
-The resulting study population contains **1,125 women: 401 premenopausal and 724 postmenopausal**.
+The resulting study population contains **1,012 women: 401 premenopausal and 611 postmenopausal**.
 
 # 2. Biomarker selection and filtering
 
@@ -299,19 +260,19 @@ ggsave(
 
 # 5. Results and interpretation
 
-A total of **20 biomarkers** were tested in 1,125 women with obesity. All 20 passed the pre-specified filtering criteria.
+A total of **20 biomarkers** were tested in 1,012 women with obesity. All 20 passed the pre-specified filtering criteria.
 
-After Benjamini-Hochberg correction, **15 out of 20 biomarkers were statistically significant** at an adjusted p-value below 0.05.
+After Benjamini-Hochberg correction, **14 out of 20 biomarkers were statistically significant** at an adjusted p-value below 0.05.
 
 The strongest associations were observed for reproductive hormones. FSH and LH had positive coefficients, whereas AMH, estradiol, progesterone and SHBG had negative coefficients. This indicates higher adjusted levels of FSH and LH and lower adjusted levels of AMH, estradiol, progesterone and SHBG in postmenopausal women.
 
-Significant associations were also observed for ALP, GGT, albumin, uric acid, iron, triglycerides, HbA1c, AST and total cholesterol. All these biomarkers had positive coefficients, indicating higher adjusted values in postmenopausal women.
+Significant associations were also observed for ALP, GGT, albumin, uric acid, iron, triglycerides, HbA1c and AST. All these biomarkers had positive coefficients, indicating higher adjusted values in postmenopausal women.
 
-Five biomarkers were not statistically significant after correction: glucose, HDL cholesterol, total bilirubin, hs-CRP and vitamin D. This does not prove that there are no differences; it means that the analysis did not provide sufficient statistical evidence of an association after multiple testing correction.
+Six biomarkers were not statistically significant after correction: serum glucose, total cholesterol, HDL cholesterol, total bilirubin, hs-CRP and vitamin D. This does not prove that there are no differences; it means that the analysis did not provide sufficient statistical evidence of an association after multiple testing correction.
 
 Overall, the results suggest that menopause group is associated with differences in several reproductive hormones and other metabolic and liver-related biomarkers in women with obesity. These findings represent adjusted associations and do not establish causal effects.
 
-An important limitation is that the menopause classification partly uses age (55 years or older), while age is also included as a covariate in the regression models. Furthermore, the analysis uses ordinary linear regression and does not account for the complex sampling design of NHANES.
+Menopausal status was based on self-reported reproductive health information, and women whose status could not be classified were excluded. The regression models did not account for the complex NHANES sampling design, which limits the generalisability of the findings to the wider U.S. population.
 
 # 6. Save the results
 
