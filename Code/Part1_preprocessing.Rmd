@@ -437,7 +437,7 @@ ggsave(here("Figures", "fig4a_pca_sex.png"), p_sex, width = 6, height = 5)
 ggsave(here("Figures", "fig4b_pca_period.png"), p_period, width = 6, height = 5)
 ```
 ## H7. PCA plots 
-**Remark**: The PCA scores (PC1 en PC2) were plotted twice: colored by sex (figure 4a) and by examination period (figure 3b)
+**Remark**: The PCA scores (PC1 en PC2) were plotted twice: colored by sex (figure 4a) and by examination period (figure 4b)
 **How to read:** Each dot is one participant, positioned only by their 21 laboratory values. Sex and examination period were not used to compute the PCA; they were only added as colours afterwards.
 - PC1 (x-axis, 17.6% of the variance) mainly reflects reproductive hormones. Further to the right means higher FSH and LH and lower AMH and estradiol: a more postmenopausal hormone profile. Further to the left means a premenopausal or male hormone profile.
 - PC2 (y-axis, 16.3% of the variance) mainly reflects metabolic and liver markers. Further down means higher ALT, GGT, triglycerides and glucose and lower HDL and SHBG: a less favourable metabolic profile. Further up means a more favorable one.
