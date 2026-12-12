@@ -47,7 +47,7 @@ dim(data)
 table(data$RHQ031, useNA = "ifany")
 
 ```
-**Remark**: The menstrual status variables were not included in the provided dataset. Tree variables from the NHANES 2021–2023 Reproductive Health questionnaire (RHQ_L) were added by matching on SEQN: regular periods in the past 12 months (RHQ031), reason for not having regular periods (RHD043) and bilateral oophorectomy (RHQ305). The questionnaire contains 3,917 women aged 12 years or older, all of whom were present in the dataset. gt5tgt
+**Remark**: The menstrual status variables were not included in the provided dataset. Three variables from the NHANES 2021–2023 Reproductive Health questionnaire (RHQ_L) were added by matching on SEQN: regular periods in the past 12 months (RHQ031), reason for not having regular periods (RHD043) and bilateral oophorectomy (RHQ305). The questionnaire contains 3,917 women aged 12 years or older, all of whom were present in the dataset. 
 
 ## A6. Add RHQ_L variables to the codebook
 ```{r}
@@ -159,7 +159,7 @@ table(data_small$RHQ031, useNA = "ifany")
 table(data_small$RHD043, useNA = "ifany")
 table(data_small$RHQ305, useNA = "ifany")
 ```
-**Remark**: efused and don't-know codes in ALQ111 (7, 9), ALQ121 (77, 99), ALQ130 (777, 999), DMDEDUC2 (7, 9), RHQ031 (7, 9), RHD043 (77, 99) and RHQ305 (7, 9), and not-done/invalid results in URXPREG (3, 4), were set to NA. In RHD043, codes 7 (menopause) and 9 (other) are valid answers and were kept. Participants who never drank (ALQ111 = 2) or did not drink in the past 12 months (ALQ121 = 0) skipped the drinks-per-day question; their ALQ130 was set to 0, so that non-drinkers are not lost from analyses that use alcohol.
+**Remark**: Refused and don't-know codes in ALQ111 (7, 9), ALQ121 (77, 99), ALQ130 (777, 999), DMDEDUC2 (7, 9), RHQ031 (7, 9), RHD043 (77, 99) and RHQ305 (7, 9), and not-done/invalid results in URXPREG (3, 4), were set to NA. In RHD043, codes 7 (menopause) and 9 (other) are valid answers and were kept. Participants who never drank (ALQ111 = 2) or did not drink in the past 12 months (ALQ121 = 0) skipped the drinks-per-day question; their ALQ130 was set to 0, so that non-drinkers are not lost from analyses that use alcohol.
 ## C3. Convert categorical variables to factors
 ```{r}
 data_small$RIAGENDR <- factor(data_small$RIAGENDR, levels = c(1, 2), labels = c("Male", "Female"))
@@ -173,7 +173,7 @@ data_small$RHD043 <- factor(data_small$RHD043, levels = c(1, 2, 3, 7, 9), labels
 data_small$RHQ305 <- factor(data_small$RHQ305, levels = c(1, 2), labels = c("Yes", "No"))
 str(data_small[, c("RIAGENDR", "ALQ111", "URXPREG", "RIDEXMON", "RIDRETH3", "DMDEDUC2", "RHQ031", "RHD043", "RHQ305")])
 ```
-**Remark**: Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result, exam period and the three menstrual status variables (regular periods, reason for no regular periods, bilateral oophorectomy) were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
+**Remark**: Remark: Sex, race/ethnicity, education, alcohol ever-use, pregnancy test result, exam period and the three menstrual status variables (regular periods, reason for no regular periods, bilateral Oophorectomy) were converted to factors. All other variables were kept numeric, including drinks per day (ALQ130), drinking frequency (ALQ121, an ordered 0–10 scale) and the income-to-poverty ratio (INDFMPIR, top-coded at 5).
 # D. Explore the data
 ## D1. Variable types
 **Remark**: The statistical type of each variable was determined from its meaning in the NHANES codebook. All 73 laboratory variables are continuous measurements.
@@ -203,7 +203,7 @@ var_types_all
 
 table(sapply(data_small, class))
 ```
-**Remark**: all 87 variables were classified by type: 78 are continuous, six nominal binary, two nominal, two ordinal, one discrete and one identifier.
+**Remark**: all 90 variables were classified by type: 78 are continuous, six nominal binary, two nominal, two ordinal, one discrete and one identifier.
 ## D2. Missing values
 ```{r}
 miss_pct <- colMeans(is.na(data_small)) * 100
@@ -259,7 +259,7 @@ ggplot(data_small, aes(x = LBXFSH)) +
   geom_histogram(binwidth = 2, na.rm = TRUE) + 
   labs(x = "FSH (mIU/mL)", y = "Number of participants" , title = "Distribution of FSH")
 ```
-**Remark**: FSH has a bimodal distibution: a large peak below about 10 mIU/mL and a econd, broad group between 25 and 100 mIU/mL. This pattern is consistent with the rise of FSH after menopause. In Part 2, menopausal status is defined from the reproductive health questionnaire; FSH is used in a sensitivity analysis.
+**Remark**: FSH has a bimodal distibution: a large peak below about 10 mIU/mL and a second broad group between 25 and 100 mIU/mL. This pattern is consistent with the rise of FSH after menopause. In Part 2, menopausal status is defined from the reproductive health questionnaire; FSH is used in a sensitivity analysis.
 ```{r}
 ggplot(data_small, aes(x = BMXBMI)) + 
   geom_histogram(binwidth = 1, na.rm = TRUE) + 
@@ -285,7 +285,7 @@ c(Q1 = Q1, Q3 = Q3, lower = lower, upper = upper)
 sum(data_small$LBXSATSI > upper | data_small$LBXSATSI < lower, na.rm = TRUE)
 sort(data_small$LBXSATSI, decreasing = TRUE)[1:10]
 ```
-**Remark**; Outliers in ALT were identified with the IQR method (Q1 = 12 U/L, Q3 = 25 U/L). The upper limit is 44.5 U/L and the lower limit is below zero, so we only look at high outlier. 340 participants have an ALT above 44.5 U/L, with a max of 350 U/L. These values are physiologically plausaible and directly relevant to our RQ. Their influence is reduced by the log transformation in step E. Outliers were examined in detail only for ALT, the outcome of part2; the ranges of other key variables were checked in D3.
+**Remark**; Outliers in ALT were identified with the IQR method (Q1 = 12 U/L, Q3 = 25 U/L). The upper limit is 44.5 U/L and the lower limit is below zero, so we only look at high outlier. 340 participants have an ALT above 44.5 U/L, with a max of 350 U/L. These values are physiologically plausible and directly relevant to our RQ. Their influence is reduced by the log transformation in step E. Outliers were examined in detail only for ALT, the outcome of part2; the ranges of other key variables were checked in D3.
 # E. Log transformation of ALT
 ## E1. Create logALT
 ```{r}
@@ -307,7 +307,7 @@ p_log <- ggplot(alt_df, aes(x = value)) +
 p_log
 ggsave(here("Figures", "fig2_log_ALT.png"), p_log, width = 8, height = 4)  
 ```
-**Remark**: ALT was log-transformed (natural log) because of its right skew and high outliers. After transformation, the distribution is approximately symmetric. The original ALT variable was kept in the dataset. Normalisation methods for omics data do not apply to these clinical laboratory measurements. No other variables were transformed in part1: the predictors in part2 (age, BMI) do not need to be normally distributed and transformation of the laboratory variables for part3 depends on the chosen test.
+**Remark**: ALT was log-transformed (natural log) because of its right skew and high outliers. After transformation, the distribution is approximately symmetric. The original ALT variable was kept in the dataset. Normalisation methods for omics data do not apply to these clinical laboratory measurements. No other variables were log-transformed in part1: the predictors in part2 (age, BMI) do not need to be normally distributed and transformation of the laboratory variables for part3 depends on the chosen test.
 # F. Save the cleaned dataset + cleaned codebook
 ```{r}
 dim(data_small)
@@ -379,7 +379,7 @@ table(H_data$RIDEXMON)
 sapply(H_data[H_labs], min)
 ```
 **Remark**: Quality control used adults aged >=20 years with complete values for ALT and the 20 part3 biomarkers (n = 5337, male = 2416, female = 2921).
-**Reason:** These are the variables analysed later, and the PCR cannot handle NA-values. Men are included to colour the PCA by sex.
+**Reason:** These are the variables analysed later, and the PCR cannot handle NA-values. Men are included to color the PCA by sex.
 ## H2. Log-transform the lab values
 ```{r}
 H_log <- H_data
@@ -404,7 +404,7 @@ H_cor <- cor(H_scaled)
 corrplot(H_cor, method = "color", type ="upper", tl.cex = 0.7, tl.col = "black")
 ```
 **Remark**: A correlation plot of the 21 standardises biomarkers
-**reasoning:** Biomarkers that are biologically related (ALT and AST, FSH adn LH, total cholesterol and HDL) are expected to correlate. 
+**reasoning:** Biomarkers that are biologically related (ALT and AST, FSH and LH, total cholesterol and HDL) are expected to correlate. 
 ## H5. PCA on the standardised lab values
 ```{r}
 H_pca <- prcomp(H_scaled)
@@ -438,11 +438,11 @@ ggsave(here("Figures", "fig4b_pca_period.png"), p_period, width = 6, height = 5)
 ```
 ## H7. PCA plots 
 **Remark**: The PCA scores (PC1 en PC2) were plotted twice: colored by sex (figure 4a) and by examination period (figure 4b)
-**How to read:** Each dot is one participant, positioned only by their 21 laboratory values. Sex and examination period were not used to compute the PCA; they were only added as colours afterwards.
+**How to read:** Each dot is one participant, positioned only by their 21 laboratory values. Sex and examination period were not used to compute the PCA; they were only added as colors afterwards.
 - PC1 (x-axis, 17.6% of the variance) mainly reflects reproductive hormones. Further to the right means higher FSH and LH and lower AMH and estradiol: a more postmenopausal hormone profile. Further to the left means a premenopausal or male hormone profile.
-- PC2 (y-axis, 16.3% of the variance) mainly reflects metabolic and liver markers. Further down means higher ALT, GGT, triglycerides and glucose and lower HDL and SHBG: a less favourable metabolic profile. Further up means a more favorable one.
+- PC2 (y-axis, 16.3% of the variance) mainly reflects metabolic and liver markers. Further down means higher ALT, GGT, triglycerides and glucose and lower HDL and SHBG: a less favorable metabolic profile. Further up means a more favorable one.
 **reasoning:** Sex is a biological factor and is expected to separate the participants; examination period is a technical factor and should not. Separation by period would indicate a batch effect
-**Result:** The right-hand cluster consisted almost entirely of women with a postmenopausal hormone profile (high FSH and LH, low AMH and estradiol). In the left-hand cluster, men were positioned lower than women, consistent with a less favourable metabolic profile. The two examination periods overlapped completely. The PCA therefore reflects biological rather than technical variation, and no batch correction was applied.
+**Result:** The right-hand cluster consisted almost entirely of women with a postmenopausal hormone profile (high FSH and LH, low AMH and estradiol). In the left-hand cluster, men were positioned lower than women, consistent with a less favorable metabolic profile. The two examination periods overlapped completely. The PCA therefore reflects biological rather than technical variation, and no batch correction was applied.
 ## H8. PCA plot on all the 92 variables 
 ```{r}
 H8_vars <- names(H_adults)[sapply(H_adults, is.numeric)]
@@ -503,8 +503,8 @@ p8_period
 ggsave(here("Figures", "fig5a_pca_all_sex.png"), p8_sex, width = 6, height = 5)
 ggsave(here("Figures", "fig5b_pca_all_period.png"), p8_period, width = 6, height = 5)
 ```
-**Remark:** To check whether important variables were missing from the 20 Part 3 biomarkers, the PCA was repeated on all 72 numeric variables with at most 40% missing values (adults ≥ 20 years with complete data, n = 3,339; 1,566 men and 1,773 women). The scores were plotted coloured by sex (Figure 5a) and by examination period (Figure 5b). Factors (e.g., sex, ethnicity, examination period), the participant ID and logALT (a copy of ALT) were not included, and variables measured only in subsamples (> 40% missing, e.g., fasting tests) were excluded, because the PCA requires complete data for every participant.
-**How to read:** Each dot is one participant, positioned by all 72 numeric variables. Sex and examination period were not used to compute the PCA; they were only added as colours afterwards.
+**Remark:** To check whether important variables were missing from the 20 Part 3 biomarkers, the PCA was repeated on all 72 numeric variables with at most 40% missing values (adults ≥ 20 years with complete data, n = 3,339; 1,566 men and 1,773 women). The scores were plotted colored by sex (Figure 5a) and by examination period (Figure 5b). Factors (e.g., sex, ethnicity, examination period), the participant ID and logALT (a copy of ALT) were not included, and variables measured only in subsamples (> 40% missing, e.g., fasting tests) were excluded, because the PCA requires complete data for every participant.
+**How to read:** Each dot is one participant, positioned by all 72 numeric variables. Sex and examination period were not used to compute the PCA; they were only added as colors afterwards.
 
 PC1 (x-axis, 10.4% of the variance) mainly reflects sex hormones and age. Further to the right means higher AMH, estradiol, testosterone, androstenedione, DHEA-S and 17-hydroxyprogesterone, lower FSH and LH, and younger age: a hormonally active profile. Further to the left means high FSH and LH, low sex steroids and older age: a postmenopausal profile.
 PC2 (y-axis, 8.8% of the variance) mainly reflects iron status and inflammation. Further down means lower haemoglobin, haematocrit, MCV, MCH, serum iron and albumin, and higher RDW, hs-CRP, white blood cell count and globulin: a pattern consistent with iron deficiency and/or inflammation. Further up means the opposite
@@ -512,7 +512,7 @@ PC2 (y-axis, 8.8% of the variance) mainly reflects iron status and inflammation.
 **results:** PC1 separated men (right) from women (left), driven by sex hormones; the additional sex hormones not among the 20 biomarkers belong to the same hormonal domain as FSH, LH, AMH and estradiol. On PC2, men clustered at higher values, whereas women showed a wider spread towards lower values, consistent with more frequent iron deficiency in women. These patterns are biologically expected, and no unexpected clusters were observed. The two examination periods overlapped completely, so there is no batch effect and no batch correction was needed. Some variables are partly redundant (white blood cell differentials as percentages and counts, four vitamin D measures, two cholesterol measures), but none of them drove PC1 or PC2. This PCA was purely informative; the Part 3 feature set was not changed.
 
 # I. conclusion
-- **Part 2:** The study population contains 1,012 women with obesity (401 premenopausal, 611 postmenopausal), of whom 911 have a measured ALT (360 premenopausal, 551 postmenopausal). Both groups are large enough for a regression model adjusted for age and BMI. Postmenopausal women are considerably older than premenopausal women, so age must be taken into account in all comparisons between the groups.
+- **Part 2:** The study population contains 1,012 women with obesity (401 premenopausal, 611 postmenopausal), of whom 911 have a measured ALT (360 premenopausal, 551 postmenopausal). Both groups are large enough for a regression model adjusted for age and BMI. Postmenopausal women are considerably (on average 28years older) older than premenopausal women, so age must be taken into account in all comparisons between the groups.
 - **Part 3:** All 20 preselected biomarkers had at most 40% missing values in the study population, so 20 features are available for multiple testing.
 - **Part 4:** Insulin resistance (HOMA-IR ≥ 2.5) is predicted from routine clinical and laboratory features in the women with fasting insulin and glucose and without diabetes (HbA1c < 6.5%). Fasting insulin and glucose are not used as features, because they define the outcome. Because fasting measurements were only available in a subsample, this analysis includes fewer women than Parts 2 and 3.
 - **Data quality:** Biologically related biomarkers correlated as expected. Both PCAs (on the 21 biomarkers and on all 72 numeric variables) reflected expected biological variation (sex hormones, iron status and inflammation) and showed no batch effect by examination period, so no batch correction was applied. The preprocessed data are therefore suitable for Parts 2–4.
